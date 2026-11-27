@@ -1,0 +1,32 @@
+{
+	"_version": "1.60.0",
+	"sap.app": {
+		"id": "demo.products",
+		"type": "application",
+		"title": "{{title}}",
+		"applicationVersion": { "version": "1.0.0" },
+		"i18n": { "bundleName": "demo.products.i18n.i18n", "supportedLocales": [""], "fallbackLocale": "" },
+		"dataSources": {
+			"products": { "uri": "model/products.json", "type": "JSON" }
+		}
+	},
+	"sap.ui": {
+		"technology": "UI5",
+		"deviceTypes": { "desktop": true, "tablet": true, "phone": true }
+	},
+	"sap.ui5": {
+		"rootView": { "viewName": "demo.products.view.Main", "type": "XML", "id": "main" },
+		"dependencies": {
+			"minUI5Version": "1.136",
+			"libs": { "sap.m": {}, "sap.ui.core": {} }
+		},
+		"models": {
+			"": { "type": "sap.ui.model.json.JSONModel", "dataSource": "products" },
+			"i18n": {
+				"type": "sap.ui.model.resource.ResourceModel",
+				"settings": { "bundleName": "demo.products.i18n.i18n", "supportedLocales": [""], "fallbackLocale": "" }
+			}
+		},
+		"contentDensities": { "compact": false, "cozy": true }
+	}
+}

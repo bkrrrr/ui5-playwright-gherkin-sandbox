@@ -1,0 +1,40 @@
+<mvc:View controllerName="demo.products.controller.Main"
+	xmlns="sap.m"
+	xmlns:mvc="sap.ui.core.mvc"
+	displayBlock="true"
+	height="100%">
+	<App id="app">
+		<Page id="page" title="{i18n>title}">
+			<headerContent>
+				<Button id="add" text="{i18n>add}" type="Emphasized" press=".onAdd" />
+			</headerContent>
+			<Table id="table" items="{/products}" updateFinished=".onUpdateFinished">
+				<headerToolbar>
+					<OverflowToolbar>
+						<Title id="tableTitle" text="{parts: ['i18n>productsTitle', '/count'], formatter: '.formatTitle'}" level="H2" />
+						<ToolbarSpacer />
+						<SearchField id="search" placeholder="{i18n>search}" width="12rem" liveChange=".onSearch" />
+					</OverflowToolbar>
+				</headerToolbar>
+				<columns>
+					<Column><Text text="{i18n>name}" /></Column>
+					<Column minScreenWidth="450px"><Text text="{i18n>category}" /></Column>
+					<Column minScreenWidth="450px"><Text text="{i18n>status}" /></Column>
+					<Column hAlign="End"><Text text="{i18n>price}" /></Column>
+					<Column width="3rem" hAlign="End" />
+				</columns>
+				<items>
+					<ColumnListItem highlight="{= ${status} === 'Sold out' ? 'Error' : 'Success' }">
+						<cells>
+							<Text text="{name}" />
+							<Text text="{category}" />
+							<ObjectStatus text="{status}" state="{= ${status} === 'Sold out' ? 'Error' : 'Success' }" />
+							<ObjectNumber number="{price}" unit="EUR" />
+							<Button icon="sap-icon://delete" tooltip="{i18n>delete}" type="Transparent" press=".onDelete" />
+						</cells>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</Page>
+	</App>
+</mvc:View>

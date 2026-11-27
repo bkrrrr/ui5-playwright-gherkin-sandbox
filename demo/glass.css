@@ -1,0 +1,156 @@
+/* The look of the demo page, on top of SAP Horizon: tokens, glass and ambient light.
+ *
+ * SAP Horizon (UI5 Web Components) reads its colours, radii and shadows from CSS variables
+ * (--sap…), the same parameters SAP's Theme Designer writes. This file sets a few of them, so every
+ * component follows, and adds a glass material for the header and the content surfaces.
+ * boot.js puts the theme on <html data-theme="…">; main.js follows the system when it changes.
+ *
+ * To customise: change the --as-… tokens below. Everything else derives from them.
+ * High-contrast themes stay plain Horizon; "reduce transparency" and "reduce motion" in the
+ * system settings turn glass and animation off.
+ */
+
+/* ---------- tokens: light ---------- */
+:root,
+html[data-theme="sap_horizon"] {
+	--as-accent: #0a6ed1;            /* buttons, selection, focus */
+	--as-accent-hover: #0858ab;
+	--as-accent-active: #064586;
+	--as-accent-text: #0058b8;       /* accent used as text: darker for contrast */
+	--as-ground: #eef2f7;            /* behind everything */
+	--as-ambient-1: #7cc4ff;         /* soft colour fields behind the glass */
+	--as-ambient-2: #b9a6ff;
+	--as-ambient-3: #7ff0d4;
+	--as-ambient-strength: .75;      /* 0 = plain background */
+	--as-glass: rgba(255, 255, 255, .62);        /* tint of glass surfaces */
+	--as-glass-strong: rgba(255, 255, 255, .9);  /* header, popovers: more on them */
+	--as-glass-edge: rgba(255, 255, 255, .8);    /* 1px rim */
+	--as-glass-sheen: rgba(255, 255, 255, .95);  /* highlight along the top edge */
+	--as-glass-shadow: 0 1px 2px rgba(20, 40, 70, .06), 0 8px 32px rgba(20, 40, 70, .10);
+	--as-glass-shadow-hover: 0 2px 4px rgba(20, 40, 70, .08), 0 18px 48px rgba(20, 40, 70, .16);
+	--as-blur: 24px;
+	--as-radius: 1.25rem;            /* cards and panels */
+	--as-radius-control: .75rem;     /* fields, list items */
+	--as-ease: cubic-bezier(.2, .8, .2, 1);
+	--as-tint: color-mix(in srgb, var(--as-accent) 10%, var(--as-glass-strong));   /* secondary buttons, tags */
+	--as-tint-strong: color-mix(in srgb, var(--as-accent) 17%, var(--as-glass-strong));
+}
+
+/* ---------- tokens: dark (the system setting without JavaScript, else the theme) ---------- */
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme]) {
+		--as-accent: #1a8cff; --as-accent-hover: #3d9eff; --as-accent-active: #5cb0ff; --as-accent-text: #6bc0ff; --as-ground: #0b1016;
+		--as-ambient-1: #0b5cad; --as-ambient-2: #4b2fa6; --as-ambient-3: #087a64; --as-ambient-strength: .6;
+		--as-glass: rgba(28, 36, 46, .55); --as-glass-strong: rgba(24, 31, 40, .82);
+		--as-glass-edge: rgba(255, 255, 255, .09); --as-glass-sheen: rgba(255, 255, 255, .14);
+		--as-glass-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 32px rgba(0, 0, 0, .35);
+		--as-glass-shadow-hover: 0 2px 4px rgba(0, 0, 0, .35), 0 18px 48px rgba(0, 0, 0, .5);
+	}
+}
+html[data-theme="sap_horizon_dark"] {
+	--as-accent: #1a8cff; --as-accent-hover: #3d9eff; --as-accent-active: #5cb0ff; --as-accent-text: #6bc0ff; --as-ground: #0b1016;
+	--as-ambient-1: #0b5cad; --as-ambient-2: #4b2fa6; --as-ambient-3: #087a64; --as-ambient-strength: .6;
+	--as-glass: rgba(28, 36, 46, .55); --as-glass-strong: rgba(24, 31, 40, .82);
+	--as-glass-edge: rgba(255, 255, 255, .09); --as-glass-sheen: rgba(255, 255, 255, .14);
+	--as-glass-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 32px rgba(0, 0, 0, .35);
+	--as-glass-shadow-hover: 0 2px 4px rgba(0, 0, 0, .35), 0 18px 48px rgba(0, 0, 0, .5);
+}
+
+/* ---------- font: Lato everywhere, the components included, in every theme ---------- */
+/* assets/fonts/fonts.css has "Lato", and "Lato-Bold": the bold files under the name Horizon uses for bold text */
+html[data-theme] {
+	--sapFontFamily: var(--font);
+	--sapFontHeaderFamily: var(--font);
+	--sapFontLightFamily: var(--font);
+	--sapFontBoldFamily: "Lato-Bold", var(--font);
+	--sapFontSemiboldFamily: "Lato-Bold", var(--font);
+	--sapFontSemiboldDuplexFamily: "Lato-Bold", var(--font);
+	--sapFontBlackFamily: "Lato-Bold", var(--font);
+}
+
+/* ---------- Horizon parameters: the tokens flow into every UI5 control ---------- */
+html[data-theme="sap_horizon"],
+html[data-theme="sap_horizon_dark"] {
+	--sapBrandColor: var(--as-accent);
+	--sapLinkColor: var(--as-accent-text);
+	--sapSelectedColor: var(--as-accent);
+	--sapContent_FocusColor: var(--as-accent);
+	--sapButton_Emphasized_Background: var(--as-accent);
+	--sapButton_Emphasized_BorderColor: var(--as-accent);
+	--sapButton_Emphasized_Hover_Background: var(--as-accent-hover);
+	--sapButton_Emphasized_Hover_BorderColor: var(--as-accent-hover);
+	/* Horizon inverts a pressed emphasized button (white, blue text); here it just gets darker */
+	--sapButton_Emphasized_Active_Background: var(--as-accent-active);
+	--sapButton_Emphasized_Active_BorderColor: var(--as-accent-active);
+	--sapButton_Emphasized_Active_TextColor: #fff;
+	--sapButton_Lite_Hover_Background: var(--as-glass);
+	--sapButton_Lite_Active_Background: var(--as-glass-strong);
+	--sapButton_BorderCornerRadius: 999px;              /* pill buttons */
+	--sapField_BorderCornerRadius: var(--as-radius-control);
+	--sapElement_BorderCornerRadius: var(--as-radius-control);
+	--sapTile_BorderCornerRadius: var(--as-radius);
+	--sapPopover_BorderCornerRadius: var(--as-radius);
+	--sapBackgroundColor: transparent;
+	--sapShellColor: transparent;
+	--sapShell_Background: transparent;
+	--sapList_Background: transparent;
+}
+
+/* ---------- the ground: soft colour fields the glass picks up ---------- */
+/* On html, not body: a z-index:-1 layer is painted below body's own background. */
+html { background-color: var(--as-ground); }
+body { background: transparent; }
+.ambient {
+	position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
+	background:
+		radial-gradient(32vmax 32vmax at 22% 28%, var(--as-ambient-1), transparent 70%),
+		radial-gradient(30vmax 30vmax at 78% 26%, var(--as-ambient-2), transparent 70%),
+		radial-gradient(36vmax 36vmax at 62% 74%, var(--as-ambient-3), transparent 70%);
+	opacity: var(--as-ambient-strength); filter: blur(64px);
+	animation: as-drift 60s ease-in-out infinite alternate;
+}
+@keyframes as-drift {
+	to { transform: translate3d(3vmax, -2vmax, 0) rotate(8deg) scale(1.05); }
+}
+
+/* ---------- glass material ---------- */
+.site-header,
+.card, .sandbox {
+	background: var(--as-glass) !important;
+	-webkit-backdrop-filter: blur(var(--as-blur)) saturate(170%);
+	backdrop-filter: blur(var(--as-blur)) saturate(170%);
+	border: 1px solid var(--as-glass-edge);
+	box-shadow: inset 0 1px 0 var(--as-glass-sheen), var(--as-glass-shadow) !important;
+}
+/* the header: a bar of glass the content scrolls under */
+.site-header { background: var(--as-glass-strong) !important; border-width: 0 0 1px; box-shadow: none !important; }
+
+.card { transition: transform .25s var(--as-ease), box-shadow .25s var(--as-ease); }
+.card:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 var(--as-glass-sheen), var(--as-glass-shadow-hover) !important; }
+.button { transition: transform .15s var(--as-ease), background-color .15s; }
+.button:active { transform: scale(.97); }
+
+/* ---------- respect system settings ---------- */
+@media (prefers-reduced-motion: reduce) {
+	.ambient { animation: none; }
+	.card, .button { transition: none; }
+	.card:hover, .button:active { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+	:root, html[data-theme="sap_horizon"] { --as-glass: #fff; --as-glass-strong: #fff; }
+	html[data-theme="sap_horizon_dark"] { --as-glass: #1d232a; --as-glass-strong: #1d232a; }
+	.ambient { display: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	:root, html[data-theme="sap_horizon"] { --as-glass: rgba(255, 255, 255, .92); --as-glass-strong: #fff; }
+	html[data-theme="sap_horizon_dark"] { --as-glass: rgba(28, 36, 46, .95); --as-glass-strong: #1d232a; }
+}
+
+/* High contrast: Horizon exactly as SAP made it. */
+html[data-theme="sap_horizon_hcb"], html[data-theme="sap_horizon_hcw"] {
+	--as-glass: var(--sapBackgroundColor); --as-glass-strong: var(--sapBackgroundColor);
+	--as-glass-edge: var(--sapGroup_TitleBorderColor); --as-glass-sheen: transparent; --as-glass-shadow: none;
+	--as-ground: var(--sapBackgroundColor); --as-accent: var(--sapButton_Emphasized_Background);
+	--as-accent-text: var(--sapLinkColor);
+}
+html[data-theme="sap_horizon_hcb"] .ambient, html[data-theme="sap_horizon_hcw"] .ambient { display: none; }

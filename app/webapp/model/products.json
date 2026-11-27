@@ -1,0 +1,12 @@
+{
+	"products": [
+		{ "name": "Notebook", "category": "Laptops", "price": 999, "status": "In stock" },
+		{ "name": "Monitor", "category": "Screens", "price": 249, "status": "Sold out" },
+		{ "name": "Keyboard", "category": "Accessories", "price": 49, "status": "In stock" }
+	],
+	"categories": [
+		{ "name": "Laptops" }, { "name": "Screens" }, { "name": "Accessories" }, { "name": "Tablets" }
+	],
+	"draft": { "name": "", "category": "Laptops", "price": "", "nameState": "None" },
+	"count": 3
+}

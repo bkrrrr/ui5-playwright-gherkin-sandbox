@@ -1,0 +1,18 @@
+# The OpenUI5 demo app the sandbox tests (app/webapp/). `ui5-playwright-gherkin-sandbox build-app <dir>`
+# builds it self-contained (one bundle with the parts of OpenUI5 it uses): served from the same site
+# as the sandbox, nothing from SAP's CDN.
+specVersion: "4.0"
+metadata:
+  name: demo.products
+type: application
+resources:
+  configuration:
+    paths:
+      webapp: app/webapp
+framework:
+  name: OpenUI5
+  version: "1.154.0"
+  libraries:
+    - name: sap.m
+    - name: sap.ui.core
+    - name: themelib_sap_horizon

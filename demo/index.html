@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ui5-playwright-gherkin sandbox: Gherkin tests for UI5, in your browser</title>
+<meta name="description" content="Try ui5-playwright-gherkin in your browser: write, build or record Gherkin steps and watch them test a real OpenUI5 app. Nothing to install, nothing sent anywhere.">
+<meta name="theme-color" content="#0070f2">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/lato-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="glass.css">
+<!-- UI5 Web Components: no 72 font from SAP's CDN, Lato from this site instead (glass.css) -->
+<script data-ui5-config type="application/json">{"language":"en","defaultFontLoading":false}</script>
+<script src="boot.js"></script>
+<script type="module" src="assets/main.js"></script>
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="site-bar">
+<a class="brand" href="./"><img src="favicon.svg" width="28" height="28" alt=""><span>ui5-playwright-gherkin sandbox</span></a>
+<nav class="top-nav" aria-label="Links">
+<a href="https://github.com/bkrrrr/ui5-playwright-gherkin">Steps</a>
+<a href="https://github.com/bkrrrr/sandbox-playwright-gherkin">Runner</a>
+<a href="https://github.com/bkrrrr/ui5-playwright-gherkin-sandbox">Source</a>
+</nav>
+</div></header>
+<div class="page">
+<main id="main" class="prose">
+
+<section class="hero">
+<p class="kicker">Live demo · runs in your browser</p>
+<h1>Gherkin tests for UI5 apps, right here</h1>
+<p class="lead">On the left, a small OpenUI5 app: a product table with search, an <em>Add</em> dialog with a required field, and a confirmation before deleting. On the right, a feature that tests it. Press <em>Run</em> and watch each step find its control the way a user would, act on it and check the result.</p>
+</section>
+
+<div class="sandbox" data-sandbox='{"base":"app/","app":"index.html","feature":"products.feature","sites":{"Products":"index.html"}}'>
+<p class="sandbox-fallback">The sandbox is loading. It needs JavaScript.</p>
+</div>
+
+<p>Change a step, or add one with the step builder: pick what to do, which control and where, and it writes the sentence. Or press <em>Record</em> and use the app: every click and entry becomes a step, named the way a user names it, and right-click (on a phone: press and hold) anything to check it. Break a step on purpose and see how a failure explains itself: a button that does not exist lists the buttons that do, closest first.</p>
+<p>The steps are <a href="https://github.com/bkrrrr/ui5-playwright-gherkin">ui5-playwright-gherkin</a>'s, unchanged: the same code runs in Playwright in your pipeline. Here it runs on <a href="https://github.com/bkrrrr/sandbox-playwright-gherkin">sandbox-playwright-gherkin</a>'s runner and Playwright-like driver, with nothing installed and nothing sent anywhere.</p>
+
+<h2>Put it on your page</h2>
+<pre><code>npm install ui5-playwright-gherkin-sandbox @ui5/webcomponents @ui5/webcomponents-icons
+npx ui5-playwright-gherkin-sandbox build-app public/app   # the demo app, needs @ui5/cli</code></pre>
+<pre><code>import { mount } from "ui5-playwright-gherkin-sandbox";
+
+mount(document.querySelector("#sandbox"), {
+	base: "app/", app: "index.html", feature: "products.feature",
+	sites: { Products: "index.html" }
+});</code></pre>
+<p>Or point it at your own UI5 app, served from the same site, with your own feature file.</p>
+
+<h2>Three packages</h2>
+<div class="cards">
+<article class="card"><p class="meta">The steps</p><h3><a href="https://github.com/bkrrrr/ui5-playwright-gherkin">ui5-playwright-gherkin</a></h3><p>Gherkin steps for SAPUI5 and OpenUI5 apps with Playwright. One sentence pattern, controls found the way a user finds them, waits for UI5 built in.</p></article>
+<article class="card"><p class="meta">The runner and driver</p><h3><a href="https://github.com/bkrrrr/sandbox-playwright-gherkin">sandbox-playwright-gherkin</a></h3><p>Runs Cucumber/Gherkin scenarios in any JavaScript environment, and drives a page in the browser with a Playwright-style API.</p></article>
+<article class="card"><p class="meta">This sandbox</p><h3><a href="https://github.com/bkrrrr/ui5-playwright-gherkin-sandbox">ui5-playwright-gherkin-sandbox</a></h3><p>The editor, step builder, recorder and results on this page, wired to the two others. One dependency, one <code>mount()</code>.</p></article>
+</div>
+
+</main>
+<footer class="site-footer">
+<p>Free for non-commercial use under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0">PolyForm Noncommercial License 1.0.0</a>. Commercial use needs a separate licence from the author.</p>
+<p>The sandbox runs entirely in your browser: what you type is not stored and never sent anywhere. <a href="assets/LICENSES.txt">Open-source licences</a> of the bundled code; OpenUI5's: <a href="app/resources/LICENSE.txt">licence</a>, <a href="app/resources/THIRDPARTY.txt">third-party components</a>.</p>
+<p class="fineprint">Not affiliated with or endorsed by SAP. SAP, SAPUI5 and OpenUI5 are trademarks of SAP SE.</p>
+</footer>
+</div>
+</body>
+</html>
