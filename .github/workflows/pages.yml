@@ -1,8 +1,4 @@
 # Tests the sandbox, then publishes the live demo (dist/) to GitHub Pages.
-#
-# Until sandbox-playwright-gherkin and ui5-playwright-gherkin are on npm, package.json points to
-# them as local folders (file:../…): they are checked out next to this repository, under the folder
-# names package.json uses. Once they are published, use versions and drop those two checkouts.
 name: Pages
 
 on:
@@ -23,30 +19,16 @@ concurrency:
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ui5-playwright-gherkin-sandbox
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: ui5-playwright-gherkin-sandbox
-      - uses: actions/checkout@v4
-        with:
-          repository: bkrrrr/sandbox-playwright-gherkin
-          path: sandbox-playwright-gherkin
-      - uses: actions/checkout@v4
-        with:
-          repository: bkrrrr/ui5-playwright-gherkin
-          path: ui5-playwright-gherkin
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: ui5-playwright-gherkin-sandbox/package-lock.json
       - uses: actions/cache@v4
         with:
           path: ~/.ui5
-          key: ui5-${{ hashFiles('ui5-playwright-gherkin-sandbox/app/ui5.yaml') }}
+          key: ui5-${{ hashFiles('app/ui5.yaml') }}
       - run: npm ci
       - run: npm run build:app
       - run: npm run build
@@ -54,7 +36,7 @@ jobs:
       - run: npm test
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: ui5-playwright-gherkin-sandbox/dist
+          path: dist
 
   deploy:
     if: github.ref == 'refs/heads/main'

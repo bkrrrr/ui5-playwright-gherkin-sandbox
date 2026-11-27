@@ -71,10 +71,6 @@ The demo page (`demo/`) is the same sandbox with a page around it. `.github/work
 tests it and publishes `dist/` to GitHub Pages. The tests serve it under
 `/ui5-playwright-gherkin-sandbox/`, as Pages does, and fail on any request to another host.
 
-Until `sandbox-playwright-gherkin` and `ui5-playwright-gherkin` are on npm, `package.json` points to them
-as local folders next to this one (`file:../…`), and `.npmrc` (`install-links`) installs them like
-published packages. `npm publish` refuses while that is so (`scripts/check-publish.js`).
-
 ## License
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, change and share for any noncommercial purpose:
