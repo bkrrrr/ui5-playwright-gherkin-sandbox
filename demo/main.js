@@ -2,8 +2,6 @@
 // scripts/build-demo.js into assets/; boot.js has picked the first theme before anything is drawn.
 
 import { setTheme } from "@ui5/webcomponents-base/dist/config/Theme.js";
-// Themes, translations and locale data, each fetched from this site when first needed.
-import "@ui5/webcomponents/dist/Assets.js";
 import { mount } from "../src/index.js";
 
 const media = (query) => window.matchMedia(query);

@@ -51,6 +51,35 @@ test("the sandbox runs its sample against the demo app, nothing from other hosts
 	expect(problems).toEqual([]);
 });
 
+test("the app keeps its size and floats along while the page follows the steps", async ({ page }) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await page.goto("./");
+	const sandbox = page.locator(".sandbox");
+	const app = sandbox.locator(".sbx-browser");
+	await expect(sandbox.frameLocator("iframe").getByText("Notebook")).toBeVisible({ timeout: 30_000 });
+	// the editor is as tall as its text, wrapped lines included: no scrollbar of its own
+	const overflow = () => sandbox.locator("ui5-textarea").evaluate((host) => {
+		const area = host.shadowRoot.querySelector("textarea");
+		return area.scrollHeight - area.clientHeight;
+	});
+	await expect.poll(overflow).toBeLessThanOrEqual(1);
+	const before = await app.boundingBox();
+	await sandbox.getByRole("option", { name: "Normal" }).click();
+	await sandbox.getByRole("button", { name: "Run" }).click();
+	// a run starts with the app at the top, below the page's sticky header (3.5rem + 1rem)
+	await expect.poll(async () => Math.round((await app.boundingBox()).y), { timeout: 30_000 }).toBe(72); // glides; slow under load
+	await expect(sandbox.getByText(/6 scenarios · 6 passed/)).toBeVisible({ timeout: 90_000 });
+	expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0); // the page followed the steps down
+	await expect(sandbox.getByRole("tab", { name: "Run ✓" })).toBeVisible();
+	// at the last result, the app is still in view, at its size: it floated along
+	await sandbox.locator("ui5-li-custom").last().scrollIntoViewIfNeeded();
+	const after = await app.boundingBox();
+	expect(Math.round(after.height)).toBe(Math.round(before.height));
+	expect(after.y).toBeGreaterThanOrEqual(0);
+	expect(after.y + after.height).toBeLessThanOrEqual(900);
+});
+
 test("a failing step explains itself in the sandbox", async ({ page }) => {
 	test.setTimeout(120_000);
 	await page.goto("./");
@@ -77,7 +106,7 @@ test("the step builder writes ui5-playwright-gherkin sentences from what the app
 	await sandbox.getByRole("button", { name: "Add step" }).click();
 	expect(await sandbox.locator("ui5-textarea").evaluate((el) => el.value)).toContain('When I press the button "Add"');
 	// examples from the step reference insert themselves too
-	await sandbox.getByRole("tab", { name: "Step reference" }).click();
+	await sandbox.getByRole("tab", { name: "Help" }).click();
 	await sandbox.getByRole("button", { name: 'Then I should not see a dialog' }).click();
 	expect(await sandbox.locator("ui5-textarea").evaluate((el) => el.value)).toMatch(/(Then|And) I should not see a dialog/);
 });
@@ -179,6 +208,15 @@ test.describe("recording", () => {
 		await app.getByRole("row").filter({ hasText: "Monitor" }).getByRole("button", { name: "Delete" }).click();
 		await app.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
 		await recorded('And I press the button "Delete" at the "dialog"');
+		await idle();
+		// the table's counter: the title as it reads, and the rows it says it has (Tablet in, Monitor out)
+		await expect(app.getByText("Products (3)")).toBeVisible();
+		await app.getByText("Products (3)").click({ button: "right" });
+		const items = page.locator(".sbx-checks ui5-menu-item");
+		await expect.poll(() => items.evaluateAll((els) => els.map((el) => el.text))) // the label is a property
+			.toEqual(['I should see the title "Products (3)"', "I should see 3 rows"]);
+		await items.nth(1).click();
+		await recorded("Then I should see 3 rows");
 		await sandbox.getByRole("button", { name: "Stop recording" }).click();
 		expect(await editor()).toContain('And I write "Tablet" into "Name" at the "dialog"');
 
@@ -187,7 +225,7 @@ test.describe("recording", () => {
 		await sandbox.getByRole("option", { name: "Fast" }).click();
 		await sandbox.getByRole("button", { name: "Run" }).click();
 		await expect(sandbox.getByText(/1 scenario · 1 passed/)).toBeVisible({ timeout: 90_000 });
-		await sandbox.getByRole("tab", { name: "Scenario" }).click(); // Run showed the results
+		await sandbox.getByRole("tab", { name: "Feature" }).click(); // Run showed the results
 		await sandbox.getByRole("option", { name: "Example" }).click();
 		expect(await sandbox.locator("ui5-textarea").evaluate((el) => el.value)).not.toContain("Scenario: Recorded");
 		expect(problems).toEqual([]);

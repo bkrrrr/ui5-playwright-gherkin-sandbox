@@ -76,7 +76,8 @@ main { display: block; padding-block: 1rem 4rem; }
 .sandbox { min-height: 40rem; margin: 1.5rem 0 2.5rem; padding: 1rem; border-radius: var(--as-radius);
 	--sbx-line: var(--line); --sbx-muted: var(--muted); --sbx-font: var(--font); --sbx-mono: var(--mono);
 	--sbx-surface: var(--as-glass-strong); --sbx-tint: var(--as-tint); --sbx-tint-strong: var(--as-tint-strong);
-	--sbx-accent-text: var(--as-accent-text); --sbx-radius: var(--as-radius-control); --sbx-ease: var(--as-ease); }
+	--sbx-accent-text: var(--as-accent-text); --sbx-radius: var(--as-radius-control); --sbx-ease: var(--as-ease);
+	--sbx-sticky-top: calc(var(--header-h) + 1rem); }
 @media (max-width: 60rem) { .sandbox { min-height: 65rem; } }
 .sandbox-fallback { margin: 0; padding: 2rem; color: var(--muted); }
 

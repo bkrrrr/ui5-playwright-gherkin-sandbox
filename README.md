@@ -13,16 +13,15 @@ Components.
 ## Use it
 
 ```sh
-npm install ui5-playwright-gherkin-sandbox @ui5/webcomponents @ui5/webcomponents-icons
+npm install ui5-playwright-gherkin-sandbox
 ```
 
 ```js
-import "@ui5/webcomponents/dist/Assets.js"; // themes; optional
 import { mount } from "ui5-playwright-gherkin-sandbox";
 
 const sandbox = await mount(document.querySelector("#sandbox"), {
 	base: "app/",                     // where the app and the feature are, relative to the page
-	app: "index.html",                // the UI5 app's page, same-origin
+	app: "index.html",                // the OpenUI5/SAPUI5 app's page, same-origin
 	feature: "products.feature",      // the sample feature in the editor
 	sites: { Products: "index.html" } // for Given I open the site "Products" (as ui5Sites)
 });
@@ -30,8 +29,11 @@ sandbox.run(); sandbox.stop();
 ```
 
 Bundle it for browsers with the `browser` export condition (Rolldown, Vite, ...), so
-ui5-playwright-gherkin's `#expect` resolves to the browser one. The UI5 Web Components are peer
-dependencies: a page can define each custom element only once, so the sandbox uses yours.
+ui5-playwright-gherkin's `#expect` resolves to the browser one.
+
+- **The app under test** is any OpenUI5 or SAPUI5 app. The sandbox's own panel (editor, buttons,
+  results) is drawn with UI5 Web Components, which come with the package; a page that uses them too
+  shares one copy (npm installs one when the versions fit), since each custom element exists once.
 
 - **The app** must be served from the same origin as the page: the steps reach into its frame.
 - **Styles** come with `mount()` (adopted style sheets, no `<style>` element or file to link), and

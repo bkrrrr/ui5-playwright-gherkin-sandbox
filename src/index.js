@@ -3,9 +3,14 @@
 // frame. UI5 Web Components for the UI. The steps and their catalog (steps.json) are
 // ui5-playwright-gherkin's; they run on sandbox-playwright-gherkin's runner and Playwright-like driver.
 //
+// The app under test is any UI5 app (OpenUI5, SAPUI5) in the frame. UI5 Web Components only draw
+// this panel: they come with the package, and a page that uses them too shares one copy.
+//
 // Typed step definitions are not offered: they would need `new Function`, which a strict Content
 // Security Policy forbids. Everything here works under `script-src 'self'`.
 
+// themes (light, dark, high contrast) and translations of the panel, each fetched when first needed
+import "@ui5/webcomponents/dist/Assets.js";
 import "@ui5/webcomponents/dist/Button.js";
 import "@ui5/webcomponents/dist/SegmentedButton.js";
 import "@ui5/webcomponents/dist/SegmentedButtonItem.js";
@@ -45,7 +50,7 @@ import { createPage } from "sandbox-playwright-gherkin/dom";
 import { defineSteps } from "ui5-playwright-gherkin/steps/index";
 import { Ui5Page } from "ui5-playwright-gherkin/page";
 import catalog from "ui5-playwright-gherkin/steps.json";
-import { describe as describeElement, toSteps } from "ui5-playwright-gherkin/record";
+import { countCheck, describe as describeElement, toSteps } from "ui5-playwright-gherkin/record";
 import { adoptStyles } from "./styles.js";
 
 /** "Given I use a phone" ...: the sizes the ui5 fixture uses in Playwright. */
@@ -60,8 +65,8 @@ const TEXT = {
 	restore: "Restore sample", clearRecording: "Clear recording", stop: "Stop", run: "Run",
 	showExample: "Example", showRecording: "My recording", showWhich: "Feature to show", recordingFeature: "My recording",
 	cannotNameHover: "No step can name this", recordingEmpty: "Nothing recorded yet. Press Record and use the app.",
-	feature: "Scenario", steps: "Step reference", results: "Results", featureLabel: "Feature file",
-	featureHint: "Ctrl/⌘ + Enter runs. Every step is verb · target · location; the builder below writes them for you.",
+	feature: "Feature", steps: "Help", results: "Run", featureLabel: "Feature file",
+	featureHint: "Ctrl/⌘ + Enter runs. Every step is verb · target · location; Add a step below writes them for you, Help lists them all.",
 	stepsHint: "ui5-playwright-gherkin's sentences: every verb works with every target and location. Click an example to add it at the cursor.",
 	builder: "Add a step", builderVerb: "Do", builderValue: "Value", builderKind: "Control", builderText: "Text or label",
 	builderWhere: "Where", builderRow: "Row with text", builderAdd: "Add step", anyKind: "anything with this text",
@@ -150,18 +155,25 @@ export async function mount(element, { base, app, feature, sites = {} }) {
       <ui5-segmented-button-item data-ms="900">${TEXT.slow}</ui5-segmented-button-item>
     </ui5-segmented-button>
     <span class="sbx-spacer"></span>
-    <ui5-button class="sbx-record" icon="record" design="Transparent" disabled>${TEXT.record}</ui5-button>
-    <ui5-button class="sbx-restore" design="Transparent" icon="reset">${TEXT.restore}</ui5-button>
     <ui5-button class="sbx-stop" icon="stop" disabled>${TEXT.stop}</ui5-button>
     <ui5-button class="sbx-run" design="Emphasized" icon="media-play" disabled>${TEXT.run}</ui5-button>
   </div>
   <ui5-message-strip class="sbx-recording" design="Information" hide-close-button hidden>${TEXT.recording}</ui5-message-strip>
   <ui5-tabcontainer class="sbx-tabs" content-background-design="Transparent" header-background-design="Transparent">
+    <ui5-tab text="${TEXT.steps}" data-tab="help">
+      <p class="sbx-hint">${esc(TEXT.stepsHint)}</p>
+      <div class="pg-reference">${reference()}</div>
+    </ui5-tab>
     <ui5-tab text="${TEXT.feature}" data-tab="feature" selected>
-      <ui5-segmented-button class="sbx-which" accessible-name="${TEXT.showWhich}">
-        <ui5-segmented-button-item data-doc="example" selected>${TEXT.showExample}</ui5-segmented-button-item>
-        <ui5-segmented-button-item data-doc="recording">${TEXT.showRecording}</ui5-segmented-button-item>
-      </ui5-segmented-button>
+      <div class="sbx-doc">
+        <ui5-segmented-button class="sbx-which" accessible-name="${TEXT.showWhich}">
+          <ui5-segmented-button-item data-doc="example" selected>${TEXT.showExample}</ui5-segmented-button-item>
+          <ui5-segmented-button-item data-doc="recording">${TEXT.showRecording}</ui5-segmented-button-item>
+        </ui5-segmented-button>
+        <span class="sbx-spacer"></span>
+        <ui5-button class="sbx-record" icon="record" disabled>${TEXT.record}</ui5-button>
+        <ui5-button class="sbx-restore" design="Transparent" icon="reset">${TEXT.restore}</ui5-button>
+      </div>
       <ui5-textarea class="sbx-code" rows="12" accessible-name="${TEXT.featureLabel}" accessible-description="${esc(TEXT.featureHint)}"></ui5-textarea>
       <ui5-message-strip class="sbx-perr" design="Negative" hide-close-button hidden></ui5-message-strip>
       <p class="sbx-hint">${esc(TEXT.featureHint)}</p>
@@ -175,10 +187,6 @@ export async function mount(element, { base, app, feature, sites = {} }) {
         <div class="pg-field pg-row-field" hidden><ui5-label for="pg-row" show-colon>${TEXT.builderRow}</ui5-label><ui5-input id="pg-row" class="pg-row" show-suggestions></ui5-input></div>
         <div class="pg-out"><code class="pg-preview"></code><ui5-button class="pg-add" icon="add">${TEXT.builderAdd}</ui5-button></div>
       </fieldset>
-    </ui5-tab>
-    <ui5-tab text="${TEXT.steps}" data-tab="steps">
-      <p class="sbx-hint">${esc(TEXT.stepsHint)}</p>
-      <div class="pg-reference">${reference()}</div>
     </ui5-tab>
     <ui5-tab text="${TEXT.results}" data-tab="results">
       <ui5-message-strip class="sbx-summary" hide-close-button hidden></ui5-message-strip>
@@ -209,13 +217,32 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 	const show = (name) => {
 		docs[shown] = code.value;
 		shown = name;
-		code.value = docs[name];
+		setCode(docs[name]);
 		code.placeholder = name === "recording" ? TEXT.recordingEmpty : "";
 		restoreButton.textContent = name === "recording" ? TEXT.clearRecording : TEXT.restore;
 		for (const item of $(".sbx-which").querySelectorAll("ui5-segmented-button-item")) item.selected = item.dataset.doc === name;
 		$(".sbx-perr").hidden = true;
 	};
-	code.value = sample;
+	code.value = sample; // fitted when the size observer below starts
+	// The editor grows with its text, wrapped lines included (UI5's own growing counts only line
+	// breaks): its height is the text's, at least 12 rows. So the page has the only scrollbar.
+	const fitEditor = () => {
+		const area = code.shadowRoot?.querySelector("textarea");
+		if (!area) return;
+		code.style.height = ""; // back to 12 rows, then as tall as the text
+		if (area.scrollHeight > area.clientHeight) code.style.height = `${area.scrollHeight + code.offsetHeight - area.clientHeight}px`;
+	};
+	function setCode(value) {
+		code.value = value;
+		requestAnimationFrame(fitEditor); // after the component has the new text
+	}
+	code.addEventListener("input", fitEditor);
+	let editorWidth = 0;
+	new ResizeObserver(([entry]) => {
+		if (Math.round(entry.contentRect.width) === editorWidth) return; // only a new width wraps differently
+		editorWidth = Math.round(entry.contentRect.width);
+		fitEditor();
+	}).observe(code);
 	const tab = (name) => { for (const [key, t] of Object.entries(tabs)) t.selected = key === name; };
 	$("ui5-segmented-button").addEventListener("selection-change", (e) => { delay = Number(e.detail.selectedItems[0]?.dataset.ms ?? 350); });
 	$(".sbx-which").addEventListener("selection-change", (e) => {
@@ -223,7 +250,7 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 		if (name && name !== shown) show(name);
 	});
 	restoreButton.addEventListener("click", () => {
-		code.value = shown === "recording" ? "" : sample;
+		setCode(shown === "recording" ? "" : sample);
 		$(".sbx-perr").hidden = true;
 	});
 	stopButton.addEventListener("click", () => controller?.abort(new Error("Stopped")));
@@ -298,7 +325,7 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 	const toast = (text) => { const t = $(".sbx-toast"); t.textContent = text; t.open = true; };
 	const render = () => {
 		const lines = toSteps(rec.interactions).map((line) => `    ${line}`);
-		code.value = `${rec.before}\n  Scenario: ${rec.scenarioName}\n${lines.join("\n")}${lines.length ? "\n" : ""}`;
+		setCode(`${rec.before}\n  Scenario: ${rec.scenarioName}\n${lines.join("\n")}${lines.length ? "\n" : ""}`);
 		previews = new WeakMap(); // the page changed: names may too
 	};
 	// While a click is named and done, the recorder is busy: shown on the playground
@@ -389,7 +416,9 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 	const onCheck = async (el, x, y) => {
 		await flushTyping();
 		const seen = await name(el);
-		if (!seen) {
+		// in or at a table (a row, its title "Products (2)"): how many rows it says it has
+		const count = await countCheck(rec.ui5, locatorFor(el)).catch(() => null);
+		if (!seen && !count) {
 			toast(TEXT.cannotName);
 			return;
 		}
@@ -401,13 +430,14 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 			control.getAttribute("aria-invalid") === "true" && "Error",
 			control.getAttribute("aria-expanded") === "true" && "expanded"
 		].filter(Boolean);
-		const steps = [`Then I should see ${seen.text}`];
+		const steps = seen ? [`Then I should see ${seen.text}`] : [];
 		const input = el.matches(EDITABLE) ? el : null;
 		if (input) {
 			const field = await name(input, { input: true });
 			if (field) steps.push(`Then the value of ${field.text} is "${input.value.replace(/["\\]/g, "\\$&")}"`);
 		}
-		steps.push(...states.map((state) => `Then I expect that ${seen.text} is "${state}"`));
+		if (seen) steps.push(...states.map((state) => `Then I expect that ${seen.text} is "${state}"`));
+		if (count) steps.push(count);
 		checks.replaceChildren(...steps.map((step) => {
 			const item = document.createElement("ui5-menu-item");
 			item.text = step.replace(/^Then /, "");
@@ -626,7 +656,7 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 		const lastKeyword = stepLines.map((l) => l.trim().split(/\s/)[0]).filter((k) => !["And", "But"].includes(k)).at(-1);
 		const [keyword, ...rest] = line.split(" ");
 		const text = `${indent || "    "}${keyword === lastKeyword ? "And" : keyword} ${rest.join(" ")}`;
-		code.value = `${value.slice(0, lineEnd)}\n${text}${value.slice(lineEnd)}`;
+		setCode(`${value.slice(0, lineEnd)}\n${text}${value.slice(lineEnd)}`);
 		const end = lineEnd + 1 + text.length;
 		requestAnimationFrame(() => { textarea()?.focus(); textarea()?.setSelectionRange(end, end); });
 		tab("feature");
@@ -736,8 +766,45 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><ui5-bu
 		tab("feature");
 	};
 
+	// Scrolling along a run: it starts with the app at the top (below a sticky page header, the
+	// sandbox's scroll-margin-top), then the page glides so the running step stays at about the
+	// same height on screen, never above that start. Wide screens only; stacked, the app stays put.
+	const sbx = $(".sbx");
+	const topOfApp = () => sbx.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(sbx).scrollMarginTop || "0");
+	// One gentle animation that each new step only retargets: a part of the way per frame, at most
+	// 48px. Scrolling by the user (wheel, touch, keys) lets go; "reduce motion" jumps instead.
+	let target = 0;
+	let gliding = 0;
+	const towards = () => {
+		const end = Math.min(target, document.documentElement.scrollHeight - innerHeight); // as far as the page goes
+		const rest = end - scrollY;
+		const from = scrollY;
+		if (Math.abs(rest) >= 1) scrollTo(0, scrollY + Math.sign(rest) * Math.min(48, Math.max(1, Math.abs(rest) * 0.12)));
+		gliding = Math.abs(rest) >= 1 && scrollY !== from ? requestAnimationFrame(towards) : 0; // there, or stuck
+	};
+	const letGo = () => {
+		cancelAnimationFrame(gliding);
+		gliding = 0;
+	};
+	for (const type of ["wheel", "touchstart", "keydown"]) addEventListener(type, letGo, { passive: true });
+	const glide = (y) => {
+		target = Math.max(0, Math.round(y));
+		if (matchMedia("(prefers-reduced-motion: reduce)").matches) scrollTo(0, target);
+		else if (!gliding) gliding = requestAnimationFrame(towards);
+	};
+	// The app floats only down to the sandbox's bottom edge: past the point where it meets it, its
+	// top would be cut off. So the page goes no further; the last steps sit lower on the screen.
+	const appBox = $(".sbx-browser");
+	const lastWholeApp = () => sbx.getBoundingClientRect().bottom + scrollY - parseFloat(getComputedStyle(sbx).scrollMarginTop || "0") - appBox.offsetHeight;
+	const follow = (li) => {
+		if (!matchMedia("(min-width: 60rem)").matches) return;
+		const wanted = li.getBoundingClientRect().top + scrollY - innerHeight * 0.55;
+		glide(Math.max(topOfApp(), Math.min(wanted, lastWholeApp())));
+	};
+
 	async function run() {
 		if (controller || runButton.disabled || rec) return;
+		glide(topOfApp());
 		const registry = createRegistry();
 		defineSteps(registry.group("ui5-playwright-gherkin"));
 		controller = new AbortController();
@@ -746,7 +813,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><ui5-bu
 		stopButton.disabled = false;
 		$(".sbx-perr").hidden = true;
 		summary.hidden = true;
-		tabs.results.additionalText = "";
+		tabs.results.text = TEXT.results;
 		const rows = new Map(); // step id -> li
 
 		const execution = runFeatures([{ uri: "sandbox.feature", source: code.value }], {
@@ -781,7 +848,9 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><ui5-bu
 			tab("results");
 		});
 		execution.on("step-started", ({ step }) => {
-			paint(rows.get(step.id), "running");
+			const li = rows.get(step.id);
+			paint(li, "running");
+			follow(li);
 			now.hidden = false;
 			now.textContent = `${step.keyword.trim()} ${step.text}`;
 		});
@@ -798,7 +867,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><ui5-bu
 				summary.design = bad ? "Negative" : "Positive";
 				summary.textContent = `${parts.join(" · ")} · ${plural(result.steps.total, "step")} in ${(result.duration / 1000).toFixed(1)} s${result.stopped ? " (stopped)" : ""}`;
 				summary.hidden = false;
-				tabs.results.additionalText = bad ? String(bad) : "✓";
+				tabs.results.text = bad ? `${TEXT.results} · ${bad} not passed` : `${TEXT.results} ✓`;
 			}
 			return result;
 		} finally {

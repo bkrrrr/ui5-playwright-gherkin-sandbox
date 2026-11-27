@@ -9,6 +9,8 @@
 //   --sbx-accent-text  the current step, examples    --sbx-tint-strong  an example on hover
 //   --sbx-font         text                          --sbx-radius       corners of the app and fields
 //   --sbx-mono         code                          --sbx-ease         the highlight box's motion
+//   --sbx-sticky-top   where the app floats, below a sticky page header (default 1rem)
+//   --sbx-app-height   the app's height on wide screens (default: the window's, up to 42rem)
 //
 // The selectors are plain classes (.sbx-…, .pg-…), after the page's own style sheets: a page rule
 // with a more specific selector wins.
@@ -27,10 +29,17 @@ const negative = "var(--sapNegativeColor, #e00)";
 const positive = "var(--sapPositiveColor, #2b7c2b)";
 
 export const css = `
-/* the app on the left, the panel on the right; stacked on narrow screens */
-.sbx { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem; min-height: 40rem; }
-@media (max-width: 60rem) { .sbx { grid-template-columns: 1fr; height: auto; } .sbx-browser { height: 28rem; } .sbx-panel { height: 36rem; } }
-.sbx-browser { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+/* the app on the left, the panel on the right. The panel grows with its content and the page
+   scrolls; the app keeps one size and floats along (sticky), so it never jumps. Stacked on narrow
+   screens. */
+.sbx { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem; align-items: start;
+	scroll-margin-top: var(--sbx-sticky-top, 1rem);
+	/* at least the window below the header: a run can always bring the app to the top, and the page
+	   does not shrink when the editor gives way to the (still empty) results */
+	min-height: calc(100vh - var(--sbx-sticky-top, 1rem)); }
+@media (max-width: 60rem) { .sbx { grid-template-columns: 1fr; min-height: 0; } .sbx .sbx-browser { position: relative; top: auto; height: 28rem; } }
+.sbx-browser { position: sticky; top: var(--sbx-sticky-top, 1rem); z-index: 1;
+	height: var(--sbx-app-height, min(42rem, calc(100vh - var(--sbx-sticky-top, 1rem) - 1.5rem))); display: flex; flex-direction: column; min-height: 0; overflow: hidden;
 	border-radius: ${radius}; border: 1px solid ${line}; background: var(--sapBackgroundColorDefault, #fff); }
 .sbx-chrome { display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem; font-size: .8125rem; color: ${muted};
 	border-bottom: 1px solid ${line}; background: ${surface}; }
@@ -46,13 +55,14 @@ export const css = `
 .sbx-box span { position: absolute; left: -2px; bottom: 100%; margin-bottom: 2px; padding: .1rem .4rem; border-radius: .25rem;
 	font-size: .75rem; color: #fff; background: ${negative}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sbx-box[data-passed="yes"] span { background: ${positive}; }
-.sbx-which { margin-bottom: .5rem; }
-.sbx-panel { display: flex; flex-direction: column; min-height: 0; }
+.sbx-panel { display: flex; flex-direction: column; min-width: 0; }
 .sbx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .25rem; }
 .sbx-spacer { flex: 1; }
-.sbx-tabs { flex: 1; min-height: 0; }
-.sbx-tabs ui5-tab { overflow: auto; }
-.sbx-code { width: 100%; font-family: ${mono}; }
+.sbx-doc { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+/* a step scrolled to stays clear of a sticky page header */
+.sbx-results ui5-li-custom { scroll-margin-top: calc(var(--sbx-sticky-top, 1rem) + 1rem); scroll-margin-bottom: 1.5rem; }
+/* the editor grows with its text: its measuring copy must use the same (monospace) font */
+.sbx-code { width: 100%; font-family: ${mono}; --sapFontFamily: ${mono}; }
 .sbx-hint { margin: .5rem .25rem; color: ${muted}; font-size: .8125rem; }
 .sbx-row { display: flex; align-items: flex-start; gap: .625rem; padding: .375rem 0; width: 100%; }
 .sbx-row ui5-icon { flex: none; margin-top: .2rem; }

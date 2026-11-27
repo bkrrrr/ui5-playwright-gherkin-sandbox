@@ -45,15 +45,15 @@
 <p>The steps are <a href="https://github.com/bkrrrr/ui5-playwright-gherkin">ui5-playwright-gherkin</a>'s, unchanged: the same code runs in Playwright in your pipeline. Here it runs on <a href="https://github.com/bkrrrr/sandbox-playwright-gherkin">sandbox-playwright-gherkin</a>'s runner and Playwright-like driver, with nothing installed and nothing sent anywhere.</p>
 
 <h2>Put it on your page</h2>
-<pre><code>npm install ui5-playwright-gherkin-sandbox @ui5/webcomponents @ui5/webcomponents-icons
-npx ui5-playwright-gherkin-sandbox build-app public/app   # the demo app, needs @ui5/cli</code></pre>
+<pre><code>npm install ui5-playwright-gherkin-sandbox
+npx ui5-playwright-gherkin-sandbox build-app public/app   # the OpenUI5 demo app, needs @ui5/cli</code></pre>
 <pre><code>import { mount } from "ui5-playwright-gherkin-sandbox";
 
 mount(document.querySelector("#sandbox"), {
 	base: "app/", app: "index.html", feature: "products.feature",
 	sites: { Products: "index.html" }
 });</code></pre>
-<p>Or point it at your own UI5 app, served from the same site, with your own feature file.</p>
+<p>Or point it at your own OpenUI5 or SAPUI5 app, served from the same site, with your own feature file.</p>
 
 <h2>Three packages</h2>
 <div class="cards">
