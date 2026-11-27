@@ -20,8 +20,8 @@ jobs:
   test-and-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -32,8 +32,10 @@ jobs:
       - run: npm ci
       - run: npm run build:app
       - run: npm run build
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      # Chromium, desktop and phone. WebKit on Linux is far slower than Safari and times out here:
+      # the safari project runs locally (npm test on a Mac).
+      - run: npx playwright test --project=desktop --project=phone
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
