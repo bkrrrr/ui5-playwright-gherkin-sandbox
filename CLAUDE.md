@@ -21,7 +21,7 @@ it: `/steps/index` (`defineSteps`), `/page` (`Ui5Page`), `/record`, `/steps.json
 imports `@playwright/test`, so never import it here. Bundle with the `browser` export condition, so
 its `#expect` resolves to sandbox-playwright-gherkin's `expect`.
 
-The homepage (archsoft.de, `../New Folder With Items/homepage`, GitLab) uses this package on
+The homepage (archsoft.de and abnamo.de, `../New Folder With Items/homepage`, GitHub) uses this package on
 `/technology/ui5-playwright-gherkin/` and builds the demo app with `build-app`.
 
 ## Layout of the repo
