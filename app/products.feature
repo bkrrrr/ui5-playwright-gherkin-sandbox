@@ -5,16 +5,17 @@ Feature: Products
   Background:
     Given I open the site "Products"
 
-  Scenario: Add a product
+  Scenario: An added product is in the table, as entered
     When I press the button "Add"
     And I write "Tablet" into "Name" at the "dialog"
     And I select "Tablets" in "Category" at the "dialog"
     And I write "399" into "Price" at the "dialog"
     And I press "Save" at the "dialog"
-    Then I should see the text "Product \"Tablet\" added" at the "message toast"
+    And I write "Tablet" into "Search"
+    Then I should see 1 row
     And I should see rows
-      | Name   | Category | Price | $highlight |
-      | Tablet | Tablets  | 399   | Success    |
+      | Name   | Category | Price | Status   | $highlight |
+      | Tablet | Tablets  | 399   | In stock | Success    |
 
   Scenario: The name is required
     When I press the button "Add"

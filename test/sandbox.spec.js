@@ -47,7 +47,7 @@ test("the sandbox runs its sample against the demo app, nothing from other hosts
 	await expect(sandbox.getByRole("button", { name: "Run" })).toBeEnabled();
 	await sandbox.getByRole("option", { name: "Fast" }).click();
 	await sandbox.getByRole("button", { name: "Run" }).click();
-	await expect(sandbox.getByText(/6 scenarios · 6 passed · 27 steps/)).toBeVisible({ timeout: 60_000 });
+	await expect(sandbox.getByText(/6 scenarios · 6 passed · 28 steps/)).toBeVisible({ timeout: 60_000 });
 	expect(problems).toEqual([]);
 });
 
