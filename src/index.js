@@ -262,9 +262,22 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 		}
 	});
 
-	// The box over the app: where the step acts, green when an assertion passed.
+	// The box over the app: where the step acts (accent colour), green when a check passed. It fades
+	// shortly after the step, so it never stays over the app (after a run, a recorded click, a hover).
+	let fade = 0;
+	const hideBox = () => {
+		clearTimeout(fade);
+		box.classList.remove("sbx-fading");
+		box.hidden = true;
+	};
 	const highlight = ({ element: target, label, passed }) => {
 		if (!delay || !target.isConnected) return;
+		clearTimeout(fade);
+		box.classList.remove("sbx-fading");
+		fade = setTimeout(() => {
+			box.classList.add("sbx-fading");
+			fade = setTimeout(hideBox, 400);
+		}, Math.max(delay, 300) + 600);
 		const r = target.getBoundingClientRect();
 		Object.assign(box.style, {
 			left: `${frame.offsetLeft + r.left - 4}px`, top: `${frame.offsetTop + r.top - 4}px`,
@@ -286,14 +299,14 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 		label.style.top = below ? "calc(100% + 2px)" : "";
 	};
 	frame.addEventListener("load", () => {
-		box.hidden = true;
+		hideBox();
 		// a new page in the app (a link, a reload): keep recording there
 		if (rec && frame.contentDocument && frame.contentDocument !== rec.doc) {
 			rec.off();
 			rec.doc = frame.contentDocument;
 			rec.off = attach(rec.doc);
 		}
-		frame.contentWindow?.addEventListener("scroll", () => { box.hidden = true; }, { passive: true });
+		frame.contentWindow?.addEventListener("scroll", hideBox, { passive: true });
 	});
 	const newPage = (signal) => createPage({
 		frame, baseURL: appUrl, timeout: 10_000, signal,
@@ -540,7 +553,7 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 		let hovered = null;
 		let hoverTimer = 0;
 		const label = (text) => {
-			box.dataset.passed = text ? "yes" : "no";
+			box.dataset.passed = text ? "yes" : "unnamed";
 			box.firstChild.textContent = text ?? TEXT.cannotNameHover;
 			placeLabel();
 		};
@@ -558,6 +571,8 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 				label(previews.get(control));
 				return;
 			}
+			clearTimeout(fade); // a hover box stays while hovered
+			box.classList.remove("sbx-fading");
 			box.dataset.passed = "yes";
 			box.firstChild.textContent = "…";
 			placeLabel();
@@ -586,6 +601,13 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 		doc.addEventListener("keydown", onKey, true);
 		doc.addEventListener("contextmenu", onMenu, true);
 		doc.addEventListener("mouseover", onHover, true);
+		// the mouse leaves the app: no box stays behind
+		const onLeave = (e) => {
+			if (e.relatedTarget) return;
+			hovered = null;
+			hideBox();
+		};
+		doc.addEventListener("mouseout", onLeave, true);
 		return () => {
 			for (const type of types) doc.removeEventListener(type, hold, true);
 			onTouchCancel();
@@ -601,6 +623,7 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 			doc.removeEventListener("keydown", onKey, true);
 			doc.removeEventListener("contextmenu", onMenu, true);
 			doc.removeEventListener("mouseover", onHover, true);
+			doc.removeEventListener("mouseout", onLeave, true);
 		};
 	};
 
@@ -632,7 +655,7 @@ export async function mount(element, { base, app, feature, sites = {} }) {
 		await flushTyping().catch(() => {}); // a field still being typed into
 		current.off();
 		rec = null;
-		box.hidden = true;
+		hideBox();
 		recordButton.textContent = TEXT.record;
 		recordButton.icon = "record";
 		recordStatus.hidden = true;
@@ -872,7 +895,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><ui5-bu
 			return result;
 		} finally {
 			now.hidden = true;
-			box.hidden = true;
+			hideBox();
 			controller = null;
 			runButton.disabled = false;
 			stopButton.disabled = true;

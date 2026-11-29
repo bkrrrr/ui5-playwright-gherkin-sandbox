@@ -9,7 +9,7 @@
 //   --sbx-accent-text  the current step, examples    --sbx-tint-strong  an example on hover
 //   --sbx-font         text                          --sbx-radius       corners of the app and fields
 //   --sbx-mono         code                          --sbx-ease         the highlight box's motion
-//   --sbx-sticky-top   where the app floats, below a sticky page header (default 1rem)
+//   --sbx-accent       the box where a step acts     --sbx-sticky-top   where the app floats, below a sticky header (1rem)
 //   --sbx-app-height   the app's height on wide screens (default: the window's, up to 42rem)
 //
 // The selectors are plain classes (.sbx-…, .pg-…), after the page's own style sheets: a page rule
@@ -25,6 +25,7 @@ const tint = "var(--sbx-tint, color-mix(in srgb, var(--sapBrandColor, #0a6ed1) 1
 const tintStrong = "var(--sbx-tint-strong, color-mix(in srgb, var(--sapBrandColor, #0a6ed1) 17%, transparent))";
 const radius = "var(--sbx-radius, var(--sapElement_BorderCornerRadius, .75rem))";
 const ease = "var(--sbx-ease, cubic-bezier(.2, .8, .2, 1))";
+const accent = "var(--sbx-accent, var(--sapBrandColor, #0a6ed1))";
 const negative = "var(--sapNegativeColor, #e00)";
 const positive = "var(--sapPositiveColor, #2b7c2b)";
 
@@ -49,12 +50,15 @@ export const css = `
 .sbx-now { margin-left: auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: ${accentText}; }
 .sbx-viewport { position: relative; flex: 1; min-height: 0; }
 .sbx-viewport iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
-.sbx-box { position: absolute; pointer-events: none; border: 2px solid ${negative}; border-radius: .375rem;
-	background: color-mix(in srgb, ${negative} 12%, transparent); transition: all .15s ${ease}; }
+.sbx-box { position: absolute; pointer-events: none; border: 2px solid ${accent}; border-radius: .375rem;
+	background: color-mix(in srgb, ${accent} 12%, transparent); transition: all .15s ${ease}, opacity .4s ${ease}; }
+.sbx-box.sbx-fading { opacity: 0; }
 .sbx-box[data-passed="yes"] { border-color: ${positive}; background: color-mix(in srgb, ${positive} 12%, transparent); }
 .sbx-box span { position: absolute; left: -2px; bottom: 100%; margin-bottom: 2px; padding: .1rem .4rem; border-radius: .25rem;
-	font-size: .75rem; color: #fff; background: ${negative}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	font-size: .75rem; color: #fff; background: ${accent}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sbx-box[data-passed="yes"] span { background: ${positive}; }
+.sbx-box[data-passed="unnamed"] { border-color: ${negative}; background: color-mix(in srgb, ${negative} 12%, transparent); }
+.sbx-box[data-passed="unnamed"] span { background: ${negative}; }
 .sbx-panel { display: flex; flex-direction: column; min-width: 0; }
 .sbx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .25rem; }
 .sbx-spacer { flex: 1; }

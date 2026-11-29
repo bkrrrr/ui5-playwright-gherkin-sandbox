@@ -48,6 +48,7 @@ test("the sandbox runs its sample against the demo app, nothing from other hosts
 	await sandbox.getByRole("option", { name: "Fast" }).click();
 	await sandbox.getByRole("button", { name: "Run" }).click();
 	await expect(sandbox.getByText(/6 scenarios · 6 passed · 28 steps/)).toBeVisible({ timeout: 60_000 });
+	await expect(sandbox.locator(".sbx-box")).toBeHidden(); // no box stays over the app
 	expect(problems).toEqual([]);
 });
 
@@ -186,6 +187,9 @@ test.describe("recording", () => {
 		await app.getByRole("button", { name: "Add" }).click();
 		await recorded('When I press the button "Add"');
 		await idle();
+		// the box of the replayed click fades; and leaving the app takes the hover box away
+		await page.mouse.move(5, 5);
+		await expect(sandbox.locator(".sbx-box")).toBeHidden({ timeout: 5_000 });
 		await opened(); // the dialog comes late (loaded on first use): the press could not wait for it
 		// fill, not single keys: UI5 selects a field's text shortly after focusing it, which under load
 		// can land after the first typed key (the app's behaviour, not the recorder's)
