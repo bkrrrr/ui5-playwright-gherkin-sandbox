@@ -108,9 +108,10 @@ const BUILDER_VERBS = [
 	{ label: "expect that … is (state)", value: "state", make: (t, l, v) => `Then I expect that ${t}${l} is "${v}"` },
 	{ label: "the value of … is", value: true, make: (t, l, v) => `Then the value of ${t}${l} is "${v}"` }
 ];
-// Control words, the common ones first
+// Kinds (<kind>: button, row ...), the common ones first; steps.json before 0.3.0 called them "words"
+const CATALOG_KINDS = catalog.kinds ?? catalog.words;
 const COMMON = ["button", "row", "input", "select", "text", "title", "tab", "link", "checkbox", "dialog", "searchfield"];
-const KINDS = [...COMMON, ...Object.keys(catalog.words).filter((w) => !COMMON.includes(w)).sort()];
+const KINDS = [...COMMON, ...Object.keys(CATALOG_KINDS).filter((w) => !COMMON.includes(w)).sort()];
 
 /** The step reference, from ui5-playwright-gherkin's catalog. Examples insert themselves. */
 function reference() {
@@ -123,7 +124,7 @@ function reference() {
 <h3>More steps</h3><dl>${catalog.fixed.map((f) => `<dt><code>${esc(f.step)}</code></dt>${f.does ? `<dd>${esc(f.does)}</dd>` : ""}`).join("")}</dl>
 <h3>Areas</h3><p>${code(catalog.areas)}</p>
 <h3>States</h3><p>${code(catalog.states)}</p>
-<h3>Control words</h3><p>${code(Object.keys(catalog.words))}</p>`;
+<h3>Kinds</h3><p>${code(Object.keys(CATALOG_KINDS))}</p>`;
 }
 
 /**
