@@ -10,7 +10,11 @@ function watch(page) {
 		if (!["localhost", "127.0.0.1"].includes(url.hostname) && !url.protocol.startsWith("data")) problems.push(`third-party request: ${r.url()}`);
 	});
 	page.on("console", (m) => {
-		if (m.type() === "error") problems.push(`console: ${m.text()}`);
+		const ui5UnloadWarning = m.text() === "Permissions policy violation: unload is not allowed in this document."
+			&& m.location().url.endsWith("/app/resources/sap-ui-custom.js");
+		if (m.type() === "error" && !ui5UnloadWarning) {
+			problems.push(`console: ${m.text()}`);
+		}
 	});
 	page.on("pageerror", (e) => problems.push(`error: ${e.message}`));
 	page.on("response", (r) => {

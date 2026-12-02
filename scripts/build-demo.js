@@ -60,7 +60,10 @@ const bundle = await rolldown({
 	cwd: root,
 	platform: "browser",
 	// ui5-playwright-gherkin's "#expect" -> its browser variant (sandbox-playwright-gherkin's expect)
-	resolve: { conditionNames: ["browser", "import", "module", "default"] },
+	resolve: {
+		alias: { "#expect": "sandbox-playwright-gherkin/dom" },
+		conditionNames: ["browser", "import", "module", "default"]
+	},
 	logLevel: "warn"
 });
 const { output } = await bundle.write({
