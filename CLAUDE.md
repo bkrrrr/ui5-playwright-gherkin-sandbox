@@ -54,7 +54,8 @@ The homepage (archsoft.de and abnamo.de, `../New Folder With Items/homepage`, Gi
 - Two columns (FlexibleColumnLayout), each scrolling inside; the sandbox has a height of its own
   (`--sbx-height`). A phone shows one: the files, and the app while running or recording (App / back).
 - The app frame is never moved in the DOM (that reloads it and ends a run): it lies over a placeholder
-  control and follows it. Its boxes use `overflow: clip`, not `hidden`: scrolling the app into view
+  control and follows it, inside the FlexibleColumnLayout column the placeholder is in (so scrolling and
+  zooming move both alike); it is put into the page once, when the placeholder is first drawn. Its boxes use `overflow: clip`, not `hidden`: scrolling the app into view
   must not scroll them.
 - Feature files in tabs. **Disable** = `@skip` on the Feature line; **Run all** runs `not @skip`
   (CI does the same). Run = the file shown. Run, Run all, Stop and the speed never overflow; New,

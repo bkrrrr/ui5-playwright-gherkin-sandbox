@@ -1,7 +1,9 @@
 // The app under test in a frame, with an address bar, the step that runs and the box where a step
 // acts. An OpenUI5 control (`control`) takes the place in a layout; the frame itself is not inside
-// it but kept over it, in a stage element: OpenUI5 re-renders and moves controls (a column layout
-// does when it changes), and a frame moved in the page reloads the app, which would end a run.
+// it, because OpenUI5 re-renders and moves controls, and a frame moved in the page reloads the app,
+// which would end a run. It lies over the place instead, in the column of the FlexibleColumnLayout
+// the place is in (else in the stage): in the same layer as its place, so scrolling and zooming move
+// both alike. It goes into the page once, when its place is first drawn, and stays there.
 //
 // The frame fills the place. A step that sets a size ("Given I use a phone": the driver sets the
 // frame's width and height) or a viewport given here renders the app at that size, scaled to fit.
@@ -13,7 +15,7 @@ import { use } from "./ui5.js";
 /**
  * @param {object} options
  * @param {string} options.appUrl  the app's first page (same origin as this page)
- * @param {HTMLElement} [options.stage]  where the frame lives (default: document.body); made a positioned element
+ * @param {HTMLElement} [options.stage]  where the frame lives when its place is in no column (default: document.body)
  * @param {{ width: number, height: number }} [options.viewport]  render the app at this size, scaled to fit
  * @param {{ appUnderTest?: string }} [options.text]
  */
@@ -21,7 +23,6 @@ export async function createViewer({ appUrl, stage = document.body, viewport, te
 	const [HTML] = await use(["sap/ui/core/HTML"]);
 	adoptStyles(stage.getRootNode());
 	const label = text.appUnderTest ?? "App under test";
-	if (getComputedStyle(stage).position === "static") stage.style.position = "relative";
 
 	const el = document.createElement("section");
 	el.className = "sbx-viewer";
@@ -30,7 +31,6 @@ export async function createViewer({ appUrl, stage = document.body, viewport, te
 	el.innerHTML = `<div class="sbx-chrome"><span class="sbx-dots"><i></i><i></i><i></i></span><span class="sbx-addr"></span><span class="sbx-now" hidden></span></div>
 <div class="sbx-note" role="status" hidden></div>
 <div class="sbx-viewport"><iframe title="${esc(label)}"></iframe><div class="sbx-box" hidden><span></span></div><span class="sbx-checks-opener"></span></div>`;
-	stage.append(el);
 	const $ = (selector) => el.querySelector(selector);
 	const frame = $("iframe");
 	const port = $(".sbx-viewport");
@@ -42,17 +42,28 @@ export async function createViewer({ appUrl, stage = document.body, viewport, te
 
 	const control = new HTML({ content: '<div class="sbx-viewer-spot"></div>', sanitizeContent: false });
 
-	// over the control's place, every frame: a layout's columns slide, and pages scroll
+	// over the control's place, every frame: a layout's columns slide and resize
 	let last = "";
 	let raf = 0;
 	const follow = () => {
 		raf = requestAnimationFrame(follow);
 		const spot = control.getDomRef();
+		if (spot?.isConnected) {
+			const host = spot.closest(".sapFFCLColumn") ?? stage;
+			// in once; again only when its column was drawn anew (the app reloads then, unavoidably)
+			if (el.parentNode !== host) {
+				if (getComputedStyle(host).position === "static") host.style.position = "relative";
+				host.append(el);
+				last = "";
+			}
+		}
+		const host = el.parentNode;
+		if (!host) return;
 		const r = spot?.isConnected ? spot.getBoundingClientRect() : null;
-		const s = stage.getBoundingClientRect();
+		const s = host.getBoundingClientRect();
 		const shown = r && r.width > 0 && r.height > 0;
 		const place = shown
-			? `${r.left - s.left - stage.clientLeft + stage.scrollLeft},${r.top - s.top - stage.clientTop + stage.scrollTop},${r.width},${r.height}`
+			? `${r.left - s.left - host.clientLeft + host.scrollLeft},${r.top - s.top - host.clientTop + host.scrollTop},${r.width},${r.height}`
 			: "hidden";
 		if (place === last) return;
 		last = place;
