@@ -5,6 +5,7 @@
 // them in its container's browser).
 
 import { BAD, BUILDER_VERBS, AREAS, KINDS, STATES, esc, insertStep, isDisabled, plural, referenceHtml, runFiles, sentence, setDisabled, stepHtml } from "./engine.js";
+import { createEditor } from "./editor.js";
 import { startRecording } from "./recorder.js";
 import { adoptStyles } from "./styles.js";
 import { use } from "./ui5.js";
@@ -18,7 +19,8 @@ export const TEXT = {
 	feature: "Feature", results: "Run", help: "Help", section: "Show",
 	noFiles: "No feature files yet. New creates one.",
 	featureLabel: "Feature file",
-	featureHint: "Ctrl/⌘ + Enter runs. Every step is verb · target · location; Add a step below writes them for you, Help lists them all.",
+	featureHint: "Every step is verb · target · location: type a keyword and pick from the suggestions (Ctrl+Space shows them), slot by slot, with the names the app shows. Marked lines are steps no sentence matches. Ctrl/⌘ + Enter runs, Shift+Alt+F formats.",
+	format: "Format", formatHint: "Indent and align the file as Cucumber does (Shift+Alt+F)", cannotFormat: "Fix the marked lines first: the file does not parse",
 	stepsHint: "ui5-playwright-gherkin's sentences: every verb works with every target and location. Click an example to add it at the cursor.",
 	builder: "Add a step", builderVerb: "Do", builderValue: "Value", builderKind: "Control", builderText: "Text or label",
 	builderWhere: "Where", builderRow: "Row with text", builderAdd: "Add step", anyKind: "anything with this text",
@@ -55,10 +57,10 @@ const fileName = (path) => path.split("/").pop();
  */
 export async function createFeatures({ store, viewer, appUrl, sites = {}, macros = () => null, runner, recorder, onSaved = () => {}, onActivity = () => {}, select }) {
 	const [Page, OverflowToolbar, ToolbarSpacer, Button, SegmentedButton, SegmentedButtonItem, IconTabBar, IconTabFilter, VBox,
-		TextArea, MessageStrip, Text, Label, Select, Item, Input, HTML, Panel, FlexBox, MessageToast, MessageBox, Dialog,
+		MessageStrip, Text, Label, Select, Item, Input, HTML, Panel, FlexBox, MessageToast, MessageBox, Dialog,
 		ResponsivePopover, List, StandardListItem, IconPool, InvisibleText, OverflowToolbarLayoutData] = await use(["sap/m/Page", "sap/m/OverflowToolbar", "sap/m/ToolbarSpacer",
 		"sap/m/Button", "sap/m/SegmentedButton", "sap/m/SegmentedButtonItem", "sap/m/IconTabBar", "sap/m/IconTabFilter", "sap/m/VBox",
-		"sap/m/TextArea", "sap/m/MessageStrip", "sap/m/Text", "sap/m/Label", "sap/m/Select", "sap/ui/core/Item", "sap/m/Input",
+		"sap/m/MessageStrip", "sap/m/Text", "sap/m/Label", "sap/m/Select", "sap/ui/core/Item", "sap/m/Input",
 		"sap/ui/core/HTML", "sap/m/Panel", "sap/m/FlexBox", "sap/m/MessageToast", "sap/m/MessageBox", "sap/m/Dialog",
 		"sap/m/ResponsivePopover", "sap/m/List", "sap/m/StandardListItem", "sap/ui/core/IconPool", "sap/ui/core/InvisibleText", "sap/m/OverflowToolbarLayoutData"]);
 
@@ -101,34 +103,16 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		results: new SegmentedButtonItem({ key: "results", text: TEXT.results }), help: new SegmentedButtonItem({ key: "help", text: TEXT.help }) };
 	const sections = new SegmentedButton({ selectedKey: "feature", tooltip: TEXT.section, items: Object.values(sectionItems),
 		selectionChange: (e) => show(e.getParameter("item").getKey()) });
-	const recordButton = new Button({ text: TEXT.record, icon: "sap-icon://record", enabled: false, press: () => (rec ? stopRecording() : record()) });
-	const sectionBar = new OverflowToolbar({ style: "Clear", content: [sections, new ToolbarSpacer(), recordButton] });
+	const recordButton = new Button({ text: TEXT.record, icon: "sap-icon://record", enabled: false, layoutData: always(), press: () => (rec ? stopRecording() : record()) });
+	const formatButton = new Button({ text: TEXT.format, icon: "sap-icon://indent", tooltip: TEXT.formatHint, enabled: false, layoutData: mayHide(),
+		press: () => { if (!editor.format()) MessageToast.show(TEXT.cannotFormat); } });
+	const sectionBar = new OverflowToolbar({ style: "Clear", content: [sections, new ToolbarSpacer(), formatButton, recordButton] });
 
 	const parseErrors = new MessageStrip({ type: "Error", showIcon: true, visible: false });
-	const editor = new TextArea({ width: "100%", rows: 12, enabled: false,
-		liveChange: () => { fitEditor(); queueSave(); updateDisabledButton(); } }).addStyleClass("sbx-code");
-	// As tall as its text, wrapped lines included (UI5's growing counts only line breaks): no
-	// scrollbar of its own, the column scrolls.
-	const fitEditor = () => {
-		const area = editor.getFocusDomRef();
-		if (!area?.isConnected || !area.offsetWidth) return;
-		area.style.height = "auto";
-		area.style.height = `${area.scrollHeight + area.offsetHeight - area.clientHeight}px`;
-	};
-	const editorWidth = new ResizeObserver(() => fitEditor());
-	editor.addEventDelegate({ onAfterRendering: () => {
-		editorWidth.disconnect();
-		const area = editor.getFocusDomRef();
-		if (area) editorWidth.observe(area);
-		fitEditor();
-	} });
-	editor.attachBrowserEvent("keydown", (e) => {
-		if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-			e.preventDefault();
-			run();
-		}
+	const editor = await createEditor({
+		label: TEXT.featureLabel, names: (kind) => appNames(kind), sites: () => Object.keys(sites), macros,
+		onChange: () => { queueSave(); updateDisabledButton(); }, onRun: () => run()
 	});
-	editor.addAriaLabelledBy(new InvisibleText({ text: TEXT.featureLabel }).toStatic());
 	const hint = (text) => new Text({ text }).addStyleClass("sbx-hint");
 
 	// the step builder
@@ -147,7 +131,7 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		new FlexBox({ wrap: "Wrap", items: [field(TEXT.builderVerb, verb), valueField, field(TEXT.builderKind, kind), field(TEXT.builderText, target), field(TEXT.builderWhere, where), rowField] }).addStyleClass("pg-builder"),
 		new FlexBox({ alignItems: "Center", items: [preview, addButton] }).addStyleClass("pg-out")
 	] }).addStyleClass("sbx-builder");
-	const featureSection = new VBox({ items: [parseErrors, editor, hint(TEXT.featureHint), builder] });
+	const featureSection = new VBox({ items: [parseErrors, editor.control, hint(TEXT.featureHint), builder] });
 
 	const summary = new MessageStrip({ showIcon: true, visible: false });
 	const resultsEl = document.createElement("div");
@@ -201,17 +185,16 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		await flushSave();
 		current = path;
 		if (path) tabs.setSelectedKey(path);
-		editor.setValue(path ? await store.read(path).catch(() => "") : "");
-		fitEditor();
-		editor.setEnabled(Boolean(path));
+		editor.load(path ? await store.read(path).catch(() => "") : "");
+		editor.setEditable(Boolean(path));
 		parseErrors.setVisible(false);
-		for (const b of [disableButton, deleteButton, recordButton]) b.setEnabled(Boolean(path) && !controller);
+		for (const b of [disableButton, deleteButton, recordButton, formatButton]) b.setEnabled(Boolean(path) && !controller);
 		runButton.setEnabled(Boolean(path) && !controller && !rec);
 		runAllButton.setEnabled((await store.list()).some((p) => p.endsWith(".feature")) && !controller && !rec);
 		updateDisabledButton();
 	}
 	function updateDisabledButton() {
-		const disabled = isDisabled(editor.getValue());
+		const disabled = isDisabled(editor.value());
 		disableButton.setText(disabled ? TEXT.enable : TEXT.disable).setIcon(disabled ? "sap-icon://show" : "sap-icon://hide");
 		if (current && disabledOf.get(current) !== disabled) {
 			disabledOf.set(current, disabled);
@@ -223,7 +206,7 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	function queueSave() {
 		clearTimeout(saving);
 		const path = current;
-		const text = editor.getValue();
+		const text = editor.value();
 		saving = setTimeout(() => {
 			saving = 0;
 			saved = saved.then(() => store.write(path, text)).then(() => onSaved(path), (error) => MessageToast.show(String(error.message ?? error)));
@@ -234,14 +217,13 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 			clearTimeout(saving);
 			saving = 0;
 			const path = current;
-			const text = editor.getValue();
+			const text = editor.value();
 			saved = saved.then(() => store.write(path, text)).then(() => onSaved(path));
 		}
 		await saved.catch(() => {});
 	}
 	function setText(text) {
-		editor.setValue(text);
-		fitEditor();
+		editor.setText(text);
 		queueSave();
 		updateDisabledButton();
 	}
@@ -289,21 +271,15 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		});
 	}
 	function toggleDisabled() {
-		if (current) setText(setDisabled(editor.getValue(), !isDisabled(editor.getValue())));
+		if (current) setText(setDisabled(editor.value(), !isDisabled(editor.value())));
 	}
 
 	// ---------- adding steps: the builder and the examples in the reference ----------
 	function insert(line) {
-		const area = editor.getFocusDomRef();
-		const caret = area && document.activeElement === area ? area.selectionEnd : editor.getValue().length;
-		const next = insertStep(editor.getValue(), caret, line);
+		const next = insertStep(editor.value(), editor.caret(), line);
 		setText(next.value);
 		show("feature");
-		setTimeout(() => {
-			const el = editor.getFocusDomRef();
-			el?.focus();
-			el?.setSelectionRange(next.caret, next.caret);
-		}, 0);
+		setTimeout(() => editor.focus(next.caret), 0);
 	}
 	const built = () => sentence({ verb: Number(verb.getSelectedKey() || 0), kind: kind.getSelectedKey(), text: target.getValue(),
 		where: where.getSelectedKey(), row: row.getValue(), value: value.getValue() });
@@ -417,7 +393,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 
 	// ---------- runs ----------
 	const busy = (on) => {
-		for (const b of [runButton, runAllButton, recordButton, newButton, deleteButton, disableButton]) b.setEnabled(!on && Boolean(current || b === newButton || b === runAllButton));
+		for (const b of [runButton, runAllButton, recordButton, newButton, deleteButton, disableButton, formatButton]) b.setEnabled(!on && Boolean(current || b === newButton || b === runAllButton));
 		stopButton.setEnabled(on);
 		tabs.getItems().forEach((t) => t.setEnabled(!on));
 	};
@@ -490,7 +466,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 	async function run() {
 		if (!current) return null;
 		await flushSave();
-		return execute([{ uri: current, source: editor.getValue() }]);
+		return execute([{ uri: current, source: editor.value() }]);
 	}
 	async function runAll() {
 		await flushSave();
@@ -516,7 +492,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 	async function record() {
 		if (controller || rec || !current) return;
 		await flushSave();
-		const existing = editor.getValue().trim();
+		const existing = editor.value().trim();
 		const before = `${existing || `Feature: ${TEXT.recordingFeature}`}\n`;
 		const opensInBackground = /Background:[^]*?Given I open the site/.test(before);
 		const count = (before.match(/^\s*Scenario:/gm) ?? []).length;
@@ -576,7 +552,6 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 		destroy() {
 			controller?.abort(new Error("Stopped"));
 			checkMenu?.destroy();
-			editorWidth.disconnect();
 			page.destroy();
 		}
 	};

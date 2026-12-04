@@ -5,7 +5,7 @@
 // UI5 Tooling builds it self-contained: the app and the parts of OpenUI5 it uses, one bundle,
 // served from the same site. Only what a browser can load is kept: no debug sources, maps, LESS,
 // design-time or test code, only the Horizon themes (light, dark, high contrast) and English. The
-// sandbox's own UI boots the same OpenUI5 (sap.m, sap.f, sap.ui.layout), so the site has one copy. OpenUI5 is
+// sandbox's own UI boots the same OpenUI5 (sap.m, sap.f, sap.ui.layout, sap.ui.codeeditor), so the site has one copy. OpenUI5 is
 // Apache-2.0: its licence and third-party notices go with it, into resources/.
 
 import { spawn } from "node:child_process";
@@ -39,9 +39,15 @@ function keep(base, src) {
 	const p = src.slice(base.length).replaceAll("\\", "/");
 	if (statSync(src).isDirectory()) {
 		return !/\/(designtime|test|test-resources|qunit|testrecorder|support|demokit)$/.test(p)
-			&& !(/\/themes\/[^/]+$/.test(p) && !/\/themes\/(base|sap_horizon|sap_horizon_dark|sap_horizon_hcb|sap_horizon_hcw)$/.test(p));
+			&& !(/\/themes\/[^/]+$/.test(p) && !/\/themes\/(base|sap_horizon|sap_horizon_dark|sap_horizon_hcb|sap_horizon_hcw)$/.test(p))
+			&& !/\/codeeditor\/js\/ace\/(css\/theme|keybinding|worker)/.test(p);
 	}
 	if (/(-dbg\.js|\.map|\.less|-RTL\.css|\.ttf)$/.test(p)) return false;
+	// the editor's Ace: what it loads (its core, autocompletion, the modes CodeEditor sets, its CSS), not
+	// the other 190 modes, 48 themes and their workers
+	if (p.includes("/sap/ui/codeeditor/js/ace/")) {
+		return /\/js\/ace\/((ace|ext-language_tools|ext-beautify|mode-(gherkin|javascript|json))\.js|snippets\/(javascript|json|gherkin)\.js|css\/(ace\.css|main-[\w-]+\.(png|svg)))$/.test(p);
+	}
 	if (/\/cldr\/[^/]+\.json$/.test(p)) return /\/(en|en_GB)\.json$/.test(p);
 	if (/messagebundle_[a-z]/.test(p)) return /messagebundle_en(_[A-Z]{2})?\.properties$/.test(p);
 	return true;
@@ -68,7 +74,7 @@ export async function buildApp(out) {
 	const version = config.match(/^\s*version:\s*"?([\d.]+)"?/m)[1];
 	await writeFile(join(out, "resources/sap-ui-version.json"), JSON.stringify({
 		name: "demo.products", version: "1.0.0", buildTimestamp: "", scmRevision: "",
-		libraries: ["sap.ui.core", "sap.m", "sap.f", "sap.ui.layout"].map((name) => ({ name, version }))
+		libraries: ["sap.ui.core", "sap.m", "sap.f", "sap.ui.layout", "sap.ui.codeeditor"].map((name) => ({ name, version }))
 	}));
 	const core = join(process.env.UI5_DATA_DIR ?? join(homedir(), ".ui5"), "framework/packages/@openui5/sap.ui.core", version);
 	for (const file of ["LICENSE.txt", "THIRDPARTY.txt"]) {

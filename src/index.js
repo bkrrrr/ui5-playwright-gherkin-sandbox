@@ -11,11 +11,12 @@
 
 import { browserStore } from "./store.js";
 import { createFeatures, TEXT } from "./features.js";
+import { createEditor } from "./editor.js";
 import { createViewer } from "./viewer.js";
 import { adoptStyles } from "./styles.js";
 import { loadUi5, setTheme, use } from "./ui5.js";
 
-export { browserStore, createFeatures, createViewer, loadUi5, setTheme, TEXT };
+export { browserStore, createEditor, createFeatures, createViewer, loadUi5, setTheme, TEXT };
 export { isDisabled, setDisabled, SKIP_TAG, runFiles } from "./engine.js";
 
 /**

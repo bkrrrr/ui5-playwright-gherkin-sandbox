@@ -2,7 +2,8 @@
 // gherkin's runner and driver), a run of feature files against the app's frame, the step builder's
 // sentences and the step reference. The UI (features.js, viewer.js) is OpenUI5; this is plain code.
 
-import { createRegistry, formatSnippet, runFeatures } from "sandbox-playwright-gherkin";
+import { createRegistry, formatSnippet, parse, runFeatures } from "sandbox-playwright-gherkin";
+import prettyModule from "@cucumber/gherkin-utils/dist/src/pretty.js";
 import { createPage } from "sandbox-playwright-gherkin/dom";
 import { defineSteps } from "ui5-playwright-gherkin/steps/index";
 import { defineMacroText } from "ui5-playwright-gherkin/macros-text";
@@ -127,6 +128,57 @@ export function setDisabled(source, disabled) {
 	return lines.join("\n");
 }
 
+/** The steps a run knows: ui5-playwright-gherkin's and the repo's macros. */
+function registryFor(macros) {
+	const registry = createRegistry();
+	defineSteps(registry.group("ui5-playwright-gherkin"));
+	if (macros) defineMacroText(registry, macros, "steps/macros.feature");
+	return registry;
+}
+
+/**
+ * What the editor marks in a feature file, without running it: syntax errors, and steps that no
+ * sentence matches (a run would call them undefined) or that several match (ambiguous).
+ * @returns {(source: string, macros?: string | null) => { line: number, column?: number, type: "error" | "warning", text: string }[]}
+ */
+export function stepChecker() {
+	let registry = null;
+	let known;
+	return (source, macros = null) => {
+		if (!registry || known !== macros) {
+			registry = registryFor(macros);
+			known = macros;
+		}
+		const { errors, scenarios } = parse(source);
+		const marks = errors.map((e) => ({ line: e.line, column: e.column, type: "error", text: e.message.replace(/^\(\d+:\d+\): /, "") }));
+		const seen = new Set();
+		for (const step of scenarios.flatMap((s) => s.steps)) {
+			if (seen.has(step.line)) continue; // Background steps come with every scenario
+			seen.add(step.line);
+			const matches = registry.match(step.text).length;
+			if (matches === 0) marks.push({ line: step.line, type: "warning", text: "No sentence of the steps says this: a run stops here. Help lists them all." });
+			if (matches > 1) marks.push({ line: step.line, type: "warning", text: `${matches} sentences match this step: a run stops here.` });
+		}
+		return marks;
+	};
+}
+
+const pretty = prettyModule.default ?? prettyModule;
+/**
+ * The feature file in Cucumber's own layout (@cucumber/gherkin-utils): two spaces per level, tables
+ * aligned; comments go to the indentation of the line they precede. Null while it does not parse.
+ */
+export function formatFeature(source) {
+	const { errors, gherkinDocument } = parse(source);
+	if (errors.length || !gherkinDocument) return null;
+	const lines = pretty(gherkinDocument).split("\n");
+	for (let i = lines.length - 1, next = ""; i >= 0; i--) {
+		if (/^\s*#/.test(lines[i]) && !/^#\s*language:/.test(lines[i])) lines[i] = next + lines[i].trimStart();
+		else if (lines[i].trim()) next = lines[i].match(/^\s*/)[0];
+	}
+	return lines.join("\n");
+}
+
 /**
  * Runs features against the app's frame.
  * @param {{ uri: string, source: string }[]} features
@@ -143,11 +195,8 @@ export function setDisabled(source, disabled) {
  * @returns the execution of sandbox-playwright-gherkin's runFeatures (on(...), result)
  */
 export function runFiles(features, { frame, appUrl, sites = {}, tags, macros, signal, delay, onAction, onNavigate }) {
-	const registry = createRegistry();
-	defineSteps(registry.group("ui5-playwright-gherkin"));
-	if (macros) defineMacroText(registry, macros, "steps/macros.feature");
 	return runFeatures(features, {
-		registry,
+		registry: registryFor(macros),
 		signal,
 		...(tags && { filter: { tags } }),
 		createWorld: () => world(newPage({ frame, appUrl, signal, delay, onAction, onNavigate }), sites),

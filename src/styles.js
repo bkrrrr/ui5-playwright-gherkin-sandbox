@@ -64,8 +64,23 @@ export const css = `
 /* the feature files */
 .sbx-features .sapMPageEnableScrolling { padding: 0 .5rem 1rem; }
 .sbx-files .sapMITBContent { padding: 0; }
-/* the editor grows with its text (fitEditor in features.js); code is monospace */
-.sbx-code textarea { overflow: hidden; resize: none; font-family: ${mono}; font-size: .8125rem; line-height: 1.45; }
+/* the editor (editor.js: CodeEditor, which is Ace) grows with its text; its suggestions and tooltips
+   open on the page's body, so their rules are not under .sbx-code */
+.sbx-code { box-sizing: border-box; border: 1px solid var(--sapField_BorderColor, ${line}); border-radius: var(--sapField_BorderCornerRadius, .5rem); overflow: hidden; }
+.sbx-code:focus-within { outline: var(--sapContent_FocusWidth, 2px) var(--sapContent_FocusStyle, solid) var(--sapContent_FocusColor, ${accent}); outline-offset: 1px; }
+.sbx-code .ace_editor { font-family: ${mono}; }
+.sbx-code .ace_gutter { color: ${muted}; }
+.sbx-code .sbx-mark { position: absolute; border-bottom: 2px dotted; }
+.sbx-code .sbx-mark-warning { border-color: var(--sapCriticalColor, #e76500); }
+.sbx-code .sbx-mark-error { border-color: ${negative}; }
+.ace_editor.ace_autocomplete { width: min(36rem, 92vw); border: 1px solid ${line}; border-radius: .5rem; font-family: ${mono}; font-size: 13px;
+	color: var(--sapList_TextColor, #1d2d3e); background: var(--sapList_Background, #fff); box-shadow: var(--sapContent_Shadow1, 0 2px 8px rgba(0, 0, 0, .15)); }
+.ace_editor.ace_autocomplete .ace_marker-layer .ace_active-line { background: var(--sapList_SelectionBackgroundColor, ${tint}); }
+.ace_editor.ace_autocomplete .ace_line-hover { border: 0; background: var(--sapList_Hover_Background, ${tint}); }
+.ace_editor.ace_autocomplete .ace_completion-highlight { color: ${accentText}; text-shadow: none; font-weight: bold; }
+.ace_editor.ace_autocomplete .ace_completion-meta { color: ${muted}; opacity: 1; font-family: ${font}; }
+.ace_tooltip { max-width: min(32rem, 90vw); padding: .375rem .5rem; border: 1px solid ${line}; border-radius: .375rem; font: .8125rem/1.4 ${font};
+	color: var(--sapTextColor, #1d2d3e); background: var(--sapList_Background, #fff); background-image: none; box-shadow: var(--sapContent_Shadow1, 0 2px 8px rgba(0, 0, 0, .15)); white-space: normal; }
 .sbx-hint { display: block; margin: .5rem .25rem; color: ${muted}; font-size: .8125rem; }
 
 /* results */

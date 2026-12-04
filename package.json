@@ -42,6 +42,7 @@
   ],
   "license": "PolyForm-Noncommercial-1.0.0",
   "dependencies": {
+    "@cucumber/gherkin-utils": "^11.0.0",
     "sandbox-playwright-gherkin": "^0.1.1",
     "ui5-playwright-gherkin": "^0.3.2"
   },

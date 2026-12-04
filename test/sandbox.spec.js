@@ -31,7 +31,12 @@ test.afterEach(async ({ page }, info) => {
 });
 
 const run = (sandbox) => sandbox.getByRole("button", { name: "Run", exact: true });
-const editor = (sandbox) => sandbox.locator(".sbx-code textarea");
+/** The feature editor (CodeEditor, which is Ace): its text, and text put in as a paste would. */
+const editor = (sandbox) => sandbox.locator(".sbx-code");
+// in the page: the Ace editor inside the CodeEditor control at el
+const source = (sandbox) => editor(sandbox).evaluate((el) => sap.ui.require("sap/ui/core/Element").closestTo(el).getAceEditor().getValue());
+const write = (sandbox, text) => editor(sandbox).evaluate((el, t) => sap.ui.require("sap/ui/core/Element").closestTo(el).getAceEditor().setValue(t, 1), text);
+const popup = (page) => page.locator(".ace_autocomplete");
 /** The run speed, a Select in the toolbar. */
 async function speed(sandbox, name) {
 	await sandbox.locator(".sapMSltLabel[title='Speed']").click(); // the Select as a user sees it (its combobox lies under the label)
@@ -40,7 +45,11 @@ async function speed(sandbox, name) {
 /** New, Disable, Enable, Delete: in the toolbar, or in its overflow menu when the column is narrow. */
 async function fileAction(sandbox, name) {
 	const button = sandbox.locator(".sbx-features").getByRole("button", { name, exact: true });
-	if (!(await button.isVisible())) await sandbox.locator(".sbx-features [id$='-overflowButton']").first().click();
+	if (!(await button.isVisible())) {
+		// the toolbar the button is in: the files' (New, Disable, Delete) or the sections' (Format)
+		const bar = name === "Format" ? ".sbx-files .sapMOTB" : ".sbx-features";
+		await sandbox.locator(`${bar} [id$='-overflowButton']`).first().click();
+	}
 	await sandbox.page().locator(".sapMPopover:visible, .sbx-features").getByRole("button", { name, exact: true }).first().click();
 }
 const tab = (sandbox, name) => sandbox.locator(".sbx-files").getByRole("tab", { name: new RegExp(`^${name.replace(".", "\\.")}`) });
@@ -88,7 +97,11 @@ test("the app keeps its place and size while the results follow the steps", asyn
 	const app = sandbox.locator(".sbx-viewer");
 	await expect(sandbox.frameLocator("iframe").getByText("Notebook")).toBeVisible({ timeout: 30_000 });
 	// the editor is as tall as its text, wrapped lines included: no scrollbar of its own
-	await expect.poll(() => editor(sandbox).evaluate((area) => area.scrollHeight - area.clientHeight)).toBeLessThanOrEqual(1);
+	const height = () => editor(sandbox).evaluate((el) => {
+		const ace = sap.ui.require("sap/ui/core/Element").closestTo(el).getAceEditor();
+		return { bar: ace.renderer.scrollBarV.isVisible, tall: ace.container.offsetHeight >= ace.session.getScreenLength() * ace.renderer.lineHeight };
+	});
+	await expect.poll(async () => { const h = await height(); return !h.bar && h.tall; }).toBe(true);
 	await speed(sandbox, "Normal");
 	await run(sandbox).click();
 	// a run first brings the whole sandbox into view; from then on nothing moves
@@ -106,7 +119,7 @@ test("a failing step explains itself in the sandbox", async ({ page }) => {
 	await page.goto("./");
 	const sandbox = page.locator(".sandbox");
 	await expect(run(sandbox)).toBeEnabled({ timeout: 30_000 });
-	await editor(sandbox).fill('Feature: X\n\n  Scenario: Wrong button\n    Given I open the site "Products"\n    When I press the button "Remove"\n');
+	await write(sandbox, 'Feature: X\n\n  Scenario: Wrong button\n    Given I open the site "Products"\n    When I press the button "Remove"\n');
 	await speed(sandbox, "Fast");
 	await run(sandbox).click();
 	await expect(sandbox.getByText(/1 failed/)).toBeVisible({ timeout: 60_000 });
@@ -126,11 +139,73 @@ test("the step builder writes ui5-playwright-gherkin sentences from what the app
 	await text.press("Escape");
 	await expect(sandbox.locator(".pg-preview")).toHaveText('When I press the button "Add"');
 	await sandbox.getByRole("button", { name: "Add step" }).click();
-	await expect(editor(sandbox)).toHaveValue(/When I press the button "Add"/);
+	await expect.poll(() => source(sandbox)).toMatch(/When I press the button "Add"/);
 	// examples from the step reference insert themselves too
 	await sandbox.getByRole("option", { name: "Help" }).click();
 	await sandbox.getByRole("button", { name: "Then I should not see a dialog" }).click();
-	await expect(editor(sandbox)).toHaveValue(/(Then|And) I should not see a dialog/);
+	await expect.poll(() => source(sandbox)).toMatch(/(Then|And) I should not see a dialog/);
+});
+
+test("the editor suggests sentences slot by slot, with what the app shows; Ctrl+Enter runs", async ({ page }) => {
+	test.setTimeout(120_000);
+	const problems = watch(page);
+	await page.goto("./");
+	const sandbox = page.locator(".sandbox");
+	await expect(sandbox.frameLocator("iframe").getByRole("button", { name: "Add" })).toBeVisible({ timeout: 30_000 });
+	await fileAction(sandbox, "New");
+	await page.getByRole("dialog").getByRole("textbox").fill("suggested");
+	await page.getByRole("dialog").getByRole("button", { name: "Create" }).click();
+	await expect(tab(sandbox, "suggested.feature")).toBeVisible();
+	await speed(sandbox, "Fast");
+	await editor(sandbox).locator(".ace_content").click();
+	await page.keyboard.press("Control+End");
+	const pick = async (typed, shown) => {
+		await page.keyboard.type(typed);
+		await expect(popup(page)).toBeVisible();
+		await expect(popup(page).locator(".ace_selected")).toContainText(shown);
+		await page.keyboard.press("Enter");
+	};
+	await pick("Wh", "When");   // a keyword, then the sentences
+	await pick("I pr", 'I press the <kind> "');   // then the kinds
+	await pick("bu", 'button "');   // then the buttons the app shows
+	await pick("Ad", "Add");
+	await expect.poll(() => source(sandbox)).toBe('Feature: Suggested\n\n  Scenario: Suggested\n    Given I open the site "Products"\n    When I press the button "Add"');
+	await page.keyboard.type(" ");   // where: at the "...", in the row "..."
+	await expect(popup(page)).toContainText('at the "');
+	await page.keyboard.press("Escape");
+	await expect(editor(sandbox)).toHaveAttribute("data-marks", "0");   // every step is one the library knows
+	await page.keyboard.press("Control+Enter");
+	await expect(sandbox.getByText(/1 scenario · 1 passed/)).toBeVisible({ timeout: 60_000 });
+	expect(problems).toEqual([]);
+});
+
+test("the editor marks steps no sentence matches, indents keyword lines as they are typed, and formats", async ({ page }) => {
+	await page.goto("./");
+	const sandbox = page.locator(".sandbox");
+	await expect(run(sandbox)).toBeEnabled({ timeout: 30_000 });
+	await fileAction(sandbox, "New");
+	await page.getByRole("dialog").getByRole("textbox").fill("messy");
+	await page.getByRole("dialog").getByRole("button", { name: "Create" }).click();
+	await expect(tab(sandbox, "messy.feature")).toBeVisible();
+	await write(sandbox, 'Feature: Messy\nScenario: One\nGiven I open the site "Products"\n      When I fly away\n  # back to the list\nThen I should see rows\n|a|bb|\n');
+	await expect(editor(sandbox)).toHaveAttribute("data-marks", "1");
+	await expect(editor(sandbox).locator(".sbx-mark-warning")).toHaveCount(1);
+	await fileAction(sandbox, "Format");
+	await expect.poll(() => source(sandbox)).toBe('Feature: Messy\n\n  Scenario: One\n    Given I open the site "Products"\n    When I fly away\n    # back to the list\n    Then I should see rows\n      | a | bb |\n');
+	// a keyword line takes its place as it is typed
+	await editor(sandbox).locator(".ace_content").click();
+	await page.keyboard.press("Control+End");
+	await page.keyboard.type("Scenario:");
+	await page.keyboard.press("Escape");
+	await page.keyboard.press("Enter");
+	await page.keyboard.type("Then ");
+	await page.keyboard.press("Escape");
+	await expect.poll(() => source(sandbox)).toMatch(/\n {2}Scenario:\n {4}Then $/);
+	// a file that does not parse is not formatted
+	await write(sandbox, 'Feature: Messy\n  Scenario: One\n    When I press the button "Add"\n    Oops\n');
+	await expect(editor(sandbox).locator(".sbx-mark-error")).toHaveCount(1);
+	await fileAction(sandbox, "Format");
+	await expect(page.getByText("Fix the marked lines first")).toBeVisible();
 });
 
 test("feature files: new, disabled (Run all skips it), deleted", async ({ page }) => {
@@ -143,11 +218,11 @@ test("feature files: new, disabled (Run all skips it), deleted", async ({ page }
 	await page.getByRole("dialog").getByRole("textbox").fill("orders");
 	await page.getByRole("dialog").getByRole("button", { name: "Create" }).click();
 	await expect(tab(sandbox, "orders.feature")).toBeVisible();
-	await expect(editor(sandbox)).toHaveValue(/^Feature: Orders\n\n {2}Scenario: Orders\n {4}Given I open the site "Products"\n$/);
-	await editor(sandbox).fill('Feature: Orders\n\n  Scenario: Fails on purpose\n    Given I open the site "Products"\n    Then I should see the button "Nothing"\n');
+	await expect.poll(() => source(sandbox)).toMatch(/^Feature: Orders\n\n {2}Scenario: Orders\n {4}Given I open the site "Products"\n$/);
+	await write(sandbox, 'Feature: Orders\n\n  Scenario: Fails on purpose\n    Given I open the site "Products"\n    Then I should see the button "Nothing"\n');
 	// disabled: @skip on the Feature line, and Run all leaves it out
 	await fileAction(sandbox, "Disable");
-	await expect(editor(sandbox)).toHaveValue(/^@skip\nFeature: Orders/);
+	await expect.poll(() => source(sandbox)).toMatch(/^@skip\nFeature: Orders/);
 	await speed(sandbox, "Fast");
 	await sandbox.getByRole("button", { name: "Run all" }).click();
 	await expect(sandbox.getByText(/^6 scenarios · 6 passed/)).toBeVisible({ timeout: 90_000 });
@@ -182,8 +257,8 @@ test("phone: recording with taps, and what is tapped still happens @phone", asyn
 	await app.getByRole("button", { name: "Save" }).tap();
 	await expect(app.getByRole("dialog")).toBeHidden({ timeout: 15_000 });
 	await expect(app.getByRole("row").filter({ hasText: "Tablet" })).toHaveCount(1);
-	await expect.poll(() => editor(sandbox).inputValue()).toContain('And I press the button "Save" at the "dialog"');
-	expect(await editor(sandbox).inputValue()).toContain('And I write "Tablet" into "Name" at the "dialog"');
+	await expect.poll(() => source(sandbox)).toContain('And I press the button "Save" at the "dialog"');
+	expect(await source(sandbox)).toContain('And I write "Tablet" into "Name" at the "dialog"');
 });
 
 test("recording goes on when the app loads a new page", async ({ page }) => {
@@ -198,7 +273,7 @@ test("recording goes on when the app loads a new page", async ({ page }) => {
 	await expect(app.getByRole("button", { name: "Add" })).toBeVisible({ timeout: 30_000 });
 	await app.getByRole("button", { name: "Add" }).click();
 	await expect(app.getByRole("dialog")).toBeVisible(); // held, named and done by the recorder
-	await expect.poll(() => editor(sandbox).inputValue()).toContain('When I press the button "Add"');
+	await expect.poll(() => source(sandbox)).toContain('When I press the button "Add"');
 });
 
 test.describe("recording", () => {
@@ -214,11 +289,11 @@ test.describe("recording", () => {
 		await page.getByRole("dialog").getByRole("textbox").fill("recorded");
 		await page.getByRole("dialog").getByRole("button", { name: "Create" }).click();
 		await expect(tab(sandbox, "recorded.feature")).toBeVisible();
-		await editor(sandbox).fill("Feature: My recording\n");
+		await write(sandbox, "Feature: My recording\n");
 		await sandbox.getByRole("button", { name: "Record" }).click();
 		await expect(sandbox.getByText(/Recording: use the app/)).toBeVisible(); // listening from now on
 		const app = page.frameLocator(".sandbox iframe");
-		const recordedSoFar = () => editor(sandbox).inputValue();
+		const recordedSoFar = () => source(sandbox);
 		const idle = () => expect(sandbox.locator(".sbx-viewer")).toHaveAttribute("data-recorder", "idle"); // the click is named and done
 		// what the steps wait for too: no dialog still opening (UI5 blocks keys in it until then)
 		const opened = async () => {
@@ -278,7 +353,7 @@ test.describe("recording", () => {
 		await run(sandbox).click();
 		await expect(sandbox.getByText(/1 scenario · 1 passed/)).toBeVisible({ timeout: 90_000 });
 		await tab(sandbox, "products.feature").click();
-		await expect(editor(sandbox)).not.toHaveValue(/Scenario: Recorded/);
+		await expect.poll(() => source(sandbox)).not.toMatch(/Scenario: Recorded/);
 		expect(problems).toEqual([]);
 	});
 });

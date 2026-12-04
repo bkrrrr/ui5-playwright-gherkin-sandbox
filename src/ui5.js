@@ -2,7 +2,7 @@
 // plain page (the demo, the homepage) gets one booted from the given sap-ui-core.js, which by default
 // is the demo app's own build next to it: one copy of OpenUI5 on the site, nothing from a CDN.
 
-const LIBS = ["sap.m", "sap.f", "sap.ui.layout"];
+const LIBS = ["sap.m", "sap.f", "sap.ui.layout", "sap.ui.codeeditor"];
 let booting = null;
 
 /**

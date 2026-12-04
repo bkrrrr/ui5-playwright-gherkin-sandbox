@@ -30,6 +30,7 @@ The homepage (archsoft.de and abnamo.de, `../New Folder With Items/homepage`, Gi
 - `src/index.js`: `mount(element, { base, app, feature, sites, keep })`: a FlexibleColumnLayout with
   the feature files (begin) and the app (mid); exports the parts for hosts with a layout of their own
   (Abnamo): `createFeatures`, `createViewer`, `browserStore`, `loadUi5`, `runFiles`, `setDisabled`.
+- `src/editor.js`, `src/assist.js`: the feature editor and its help (see UI decisions).
 - `src/features.js`: the files column (tabs per `features/*.feature`, New/Disable/Delete, Run/Run all,
   sections Feature | Run | Help, builder, results, Record). Takes a store (`list/read/write/remove`),
   optional host `runner` and `recorder` (Abnamo: the real browser in the container).
@@ -60,7 +61,13 @@ The homepage (archsoft.de and abnamo.de, `../New Folder With Items/homepage`, Gi
   Disable, Delete may go into the toolbar's overflow menu.
 - Sections **Feature | Run | Help** (SegmentedButton). The outcome is in the Run label ("Run ✓",
   "Run · 2 not passed"). Record appends a scenario "Recorded" to the file shown.
-- The editor grows with its text (TextArea growing). Right-click checks open in a popover and include
+- The editor is OpenUI5's CodeEditor (Ace) in Gherkin (`src/editor.js`), and grows with its text.
+  Its help is plain code in `src/assist.js` (no Ace): suggestions slot by slot (sentence, kind, the
+  names the app shows and the file uses, location, area, state), each derived from steps.json;
+  keyword lines take their indentation as they are typed; Format (Shift+Alt+F) is
+  @cucumber/gherkin-utils' pretty; steps no sentence matches are marked (`stepChecker` in engine.js,
+  the run's own registry with the macros). Ctrl/Cmd + Enter runs. build-app keeps only the Ace files
+  it loads. Right-click checks open in a popover and include
   `Then I should see <n> rows` (`countCheck` from ui5-playwright-gherkin/record) next to the title.
 - The demo page's glass variables (`--sbx-*`) style the sandbox's own parts; OpenUI5's controls keep
   their compiled theme (Horizon, dark, high contrast follow the system).

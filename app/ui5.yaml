@@ -18,4 +18,5 @@ framework:
     # the sandbox's own UI boots this OpenUI5 too (mount(): a FlexibleColumnLayout)
     - name: sap.f
     - name: sap.ui.layout
+    - name: sap.ui.codeeditor   # the sandbox's feature editor
     - name: themelib_sap_horizon
