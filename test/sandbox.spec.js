@@ -11,7 +11,7 @@ function watch(page) {
 	});
 	page.on("console", (m) => {
 		const ui5UnloadWarning = m.text() === "Permissions policy violation: unload is not allowed in this document."
-			&& m.location().url.endsWith("/app/resources/sap-ui-custom.js");
+			&& /\/app\/resources\/sap-ui-(custom|core)\.js$/.test(m.location().url);
 		if (m.type() === "error" && !ui5UnloadWarning) {
 			problems.push(`console: ${m.text()}`);
 		}
@@ -23,13 +23,35 @@ function watch(page) {
 	return problems;
 }
 
+// a failed test shows where the run in the sandbox stood
+test.afterEach(async ({ page }, info) => {
+	if (info.status === info.expectedStatus) return;
+	const text = (sel) => page.locator(sel).allInnerTexts().then((all) => all.join(" | ").replace(/\s+/g, " ").slice(0, 1500)).catch(() => "?");
+	console.log(`[${info.title}] failed: ${await text(".sbx-row:has(.sbx-error)")}\nstrip: ${await text(".sandbox .sapMMsgStrip")}\nnow: ${await text(".sbx-now")}`);
+});
+
+const run = (sandbox) => sandbox.getByRole("button", { name: "Run", exact: true });
+const editor = (sandbox) => sandbox.locator(".sbx-code textarea");
+/** The run speed, a Select in the toolbar. */
+async function speed(sandbox, name) {
+	await sandbox.locator(".sapMSltLabel[title='Speed']").click(); // the Select as a user sees it (its combobox lies under the label)
+	await sandbox.page().getByRole("option", { name, exact: true }).click();
+}
+/** New, Disable, Enable, Delete: in the toolbar, or in its overflow menu when the column is narrow. */
+async function fileAction(sandbox, name) {
+	const button = sandbox.locator(".sbx-features").getByRole("button", { name, exact: true });
+	if (!(await button.isVisible())) await sandbox.locator(".sbx-features [id$='-overflowButton']").first().click();
+	await sandbox.page().locator(".sapMPopover:visible, .sbx-features").getByRole("button", { name, exact: true }).first().click();
+}
+const tab = (sandbox, name) => sandbox.locator(".sbx-files").getByRole("tab", { name: new RegExp(`^${name.replace(".", "\\.")}`) });
+
 test("the demo page loads in the page's theme, nothing from other hosts", async ({ page }) => {
 	const problems = watch(page);
 	await page.goto("./");
 	await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-	await expect(page.locator(".sandbox").getByRole("button", { name: "Run" })).toBeEnabled({ timeout: 30_000 });
+	await expect(run(page.locator(".sandbox"))).toBeEnabled({ timeout: 30_000 });
 	expect(await page.evaluate(() => document.documentElement.dataset.theme)).toMatch(/^sap_horizon/);
-	expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain("Lato");
+	expect(await page.evaluate(() => sap.ui.require("sap/ui/core/Theming").getTheme())).toMatch(/^sap_horizon/);
 	expect(problems).toEqual([]);
 });
 
@@ -48,51 +70,45 @@ test("the sandbox runs its sample against the demo app, nothing from other hosts
 	await page.goto("./");
 	const sandbox = page.locator(".sandbox");
 	await expect(sandbox.frameLocator("iframe").getByText("Notebook")).toBeVisible({ timeout: 30_000 });
-	await expect(sandbox.getByRole("button", { name: "Run" })).toBeEnabled();
-	await sandbox.getByRole("option", { name: "Fast" }).click();
-	await sandbox.getByRole("button", { name: "Run" }).click();
+	await expect(tab(sandbox, "products.feature")).toBeVisible();
+	await expect(run(sandbox)).toBeEnabled();
+	await speed(sandbox, "Fast");
+	await run(sandbox).click();
 	await expect(sandbox.getByText(/6 scenarios · 6 passed · 28 steps/)).toBeVisible({ timeout: 60_000 });
+	await expect(sandbox.getByRole("option", { name: "Run ✓" })).toBeVisible();
 	await expect(sandbox.locator(".sbx-box")).toBeHidden(); // no box stays over the app
 	expect(problems).toEqual([]);
 });
 
-test("the app keeps its size and floats along while the page follows the steps", async ({ page }) => {
-	test.setTimeout(120_000);
+test("the app keeps its place and size while the results follow the steps", async ({ page }) => {
+	test.setTimeout(200_000);
 	await page.setViewportSize({ width: 1400, height: 900 });
 	await page.goto("./");
 	const sandbox = page.locator(".sandbox");
-	const app = sandbox.locator(".sbx-browser");
+	const app = sandbox.locator(".sbx-viewer");
 	await expect(sandbox.frameLocator("iframe").getByText("Notebook")).toBeVisible({ timeout: 30_000 });
 	// the editor is as tall as its text, wrapped lines included: no scrollbar of its own
-	const overflow = () => sandbox.locator("ui5-textarea").evaluate((host) => {
-		const area = host.shadowRoot.querySelector("textarea");
-		return area.scrollHeight - area.clientHeight;
-	});
-	await expect.poll(overflow).toBeLessThanOrEqual(1);
+	await expect.poll(() => editor(sandbox).evaluate((area) => area.scrollHeight - area.clientHeight)).toBeLessThanOrEqual(1);
+	await speed(sandbox, "Normal");
+	await run(sandbox).click();
+	// a run first brings the whole sandbox into view; from then on nothing moves
+	await expect(sandbox.locator(".sbx-row").first()).toBeVisible();
+	await expect(app).toBeInViewport({ ratio: 0.99 }); // sub-pixel edges
 	const before = await app.boundingBox();
-	await sandbox.getByRole("option", { name: "Normal" }).click();
-	await sandbox.getByRole("button", { name: "Run" }).click();
-	// a run starts with the app at the top, below the page's sticky header (3.5rem + 1rem)
-	await expect.poll(async () => Math.round((await app.boundingBox()).y), { timeout: 30_000 }).toBe(72); // glides; slow under load
-	await expect(sandbox.getByText(/6 scenarios · 6 passed/)).toBeVisible({ timeout: 90_000 });
-	expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0); // the page followed the steps down
-	await expect(sandbox.getByRole("tab", { name: "Run ✓" })).toBeVisible();
-	// at the last result, the app is still in view, at its size: it floated along
-	await sandbox.locator("ui5-li-custom").last().scrollIntoViewIfNeeded();
+	await expect(sandbox.getByText(/6 scenarios · 6 passed/)).toBeVisible({ timeout: 150_000 });
+	await expect(sandbox.locator(".sbx-row").last()).toBeInViewport(); // the column followed the steps down
 	const after = await app.boundingBox();
-	expect(Math.round(after.height)).toBe(Math.round(before.height));
-	expect(after.y).toBeGreaterThanOrEqual(0);
-	expect(after.y + after.height).toBeLessThanOrEqual(900);
+	for (const side of ["x", "y", "width", "height"]) expect(Math.abs(after[side] - before[side]), side).toBeLessThanOrEqual(1); // a pixel of rounding
 });
 
 test("a failing step explains itself in the sandbox", async ({ page }) => {
 	test.setTimeout(120_000);
 	await page.goto("./");
 	const sandbox = page.locator(".sandbox");
-	await expect(sandbox.getByRole("button", { name: "Run" })).toBeEnabled({ timeout: 30_000 });
-	await sandbox.locator("ui5-textarea textarea").fill('Feature: X\n\n  Scenario: Wrong button\n    Given I open the site "Products"\n    When I press the button "Remove"\n');
-	await sandbox.getByRole("option", { name: "Fast" }).click();
-	await sandbox.getByRole("button", { name: "Run" }).click();
+	await expect(run(sandbox)).toBeEnabled({ timeout: 30_000 });
+	await editor(sandbox).fill('Feature: X\n\n  Scenario: Wrong button\n    Given I open the site "Products"\n    When I press the button "Remove"\n');
+	await speed(sandbox, "Fast");
+	await run(sandbox).click();
 	await expect(sandbox.getByText(/1 failed/)).toBeVisible({ timeout: 60_000 });
 	await expect(sandbox.locator(".sbx-error")).toContainText('"Add"'); // the message names the button that exists
 });
@@ -100,20 +116,48 @@ test("a failing step explains itself in the sandbox", async ({ page }) => {
 test("the step builder writes ui5-playwright-gherkin sentences from what the app shows", async ({ page }) => {
 	await page.goto("./");
 	const sandbox = page.locator(".sandbox");
-	await expect(sandbox.getByRole("button", { name: "Run" })).toBeEnabled({ timeout: 30_000 });
+	await expect(run(sandbox)).toBeEnabled({ timeout: 30_000 });
 	// suggestions are what the app shows: wait until it has drawn its buttons
 	await expect(sandbox.frameLocator("iframe").getByRole("button", { name: "Add" })).toBeVisible({ timeout: 30_000 });
 	const text = sandbox.locator(".pg-text input");
 	await text.fill("Ad");
-	await expect(page.getByRole("option", { name: "Add" })).toBeVisible(); // suggested from the app's buttons
+	await expect(page.getByRole("option", { name: "Add", exact: true })).toBeVisible(); // suggested from the app's buttons
 	await text.fill("Add");
+	await text.press("Escape");
 	await expect(sandbox.locator(".pg-preview")).toHaveText('When I press the button "Add"');
 	await sandbox.getByRole("button", { name: "Add step" }).click();
-	expect(await sandbox.locator("ui5-textarea").evaluate((el) => el.value)).toContain('When I press the button "Add"');
+	await expect(editor(sandbox)).toHaveValue(/When I press the button "Add"/);
 	// examples from the step reference insert themselves too
-	await sandbox.getByRole("tab", { name: "Help" }).click();
-	await sandbox.getByRole("button", { name: 'Then I should not see a dialog' }).click();
-	expect(await sandbox.locator("ui5-textarea").evaluate((el) => el.value)).toMatch(/(Then|And) I should not see a dialog/);
+	await sandbox.getByRole("option", { name: "Help" }).click();
+	await sandbox.getByRole("button", { name: "Then I should not see a dialog" }).click();
+	await expect(editor(sandbox)).toHaveValue(/(Then|And) I should not see a dialog/);
+});
+
+test("feature files: new, disabled (Run all skips it), deleted", async ({ page }) => {
+	test.setTimeout(120_000);
+	const problems = watch(page);
+	await page.goto("./");
+	const sandbox = page.locator(".sandbox");
+	await expect(run(sandbox)).toBeEnabled({ timeout: 30_000 });
+	await fileAction(sandbox, "New");
+	await page.getByRole("dialog").getByRole("textbox").fill("orders");
+	await page.getByRole("dialog").getByRole("button", { name: "Create" }).click();
+	await expect(tab(sandbox, "orders.feature")).toBeVisible();
+	await expect(editor(sandbox)).toHaveValue(/^Feature: Orders\n\n {2}Scenario: Orders\n {4}Given I open the site "Products"\n$/);
+	await editor(sandbox).fill('Feature: Orders\n\n  Scenario: Fails on purpose\n    Given I open the site "Products"\n    Then I should see the button "Nothing"\n');
+	// disabled: @skip on the Feature line, and Run all leaves it out
+	await fileAction(sandbox, "Disable");
+	await expect(editor(sandbox)).toHaveValue(/^@skip\nFeature: Orders/);
+	await speed(sandbox, "Fast");
+	await sandbox.getByRole("button", { name: "Run all" }).click();
+	await expect(sandbox.getByText(/^6 scenarios · 6 passed/)).toBeVisible({ timeout: 90_000 });
+	// deleted after asking
+	await tab(sandbox, "orders.feature").click();
+	await fileAction(sandbox, "Delete");
+	await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
+	await expect(tab(sandbox, "orders.feature")).toHaveCount(0);
+	await expect(tab(sandbox, "products.feature")).toHaveAttribute("aria-selected", "true");
+	expect(problems).toEqual([]);
 });
 
 test("phone: recording with taps, and what is tapped still happens @phone", async ({ page }) => {
@@ -122,12 +166,12 @@ test("phone: recording with taps, and what is tapped still happens @phone", asyn
 	const sandbox = page.locator(".sandbox");
 	await expect(sandbox.getByRole("button", { name: "Record" })).toBeEnabled({ timeout: 30_000 });
 	await sandbox.getByRole("button", { name: "Record" }).tap();
-	await expect(sandbox.getByText(/Recording: use the app/)).toBeVisible();
+	await expect(sandbox.getByText(/Recording: use the app/)).toBeVisible(); // the app, full width
 	const app = page.frameLocator(".sandbox iframe");
 	await app.getByRole("button", { name: "Add" }).tap();
 	await expect(app.getByRole("dialog")).toBeVisible(); // a tap is not swallowed
 	// the dialog has opened (it comes late, loaded on first use: what the steps wait for too)
-	await expect(sandbox).toHaveAttribute("data-recorder", "idle");
+	await expect(sandbox.locator(".sbx-viewer")).toHaveAttribute("data-recorder", "idle");
 	await expect(app.locator(".sapUiPopupInitial")).toHaveCount(0);
 	await app.getByRole("textbox", { name: "Name" }).tap();
 	await expect(app.getByRole("textbox", { name: "Name" })).toBeFocused();
@@ -138,9 +182,8 @@ test("phone: recording with taps, and what is tapped still happens @phone", asyn
 	await app.getByRole("button", { name: "Save" }).tap();
 	await expect(app.getByRole("dialog")).toBeHidden({ timeout: 15_000 });
 	await expect(app.getByRole("row").filter({ hasText: "Tablet" })).toHaveCount(1);
-	const value = await sandbox.locator("ui5-textarea").evaluate((el) => el.value);
-	expect(value).toContain('And I write "Tablet" into "Name" at the "dialog"');
-	expect(value).toContain('And I press the button "Save" at the "dialog"');
+	await expect.poll(() => editor(sandbox).inputValue()).toContain('And I press the button "Save" at the "dialog"');
+	expect(await editor(sandbox).inputValue()).toContain('And I write "Tablet" into "Name" at the "dialog"');
 });
 
 test("recording goes on when the app loads a new page", async ({ page }) => {
@@ -155,37 +198,41 @@ test("recording goes on when the app loads a new page", async ({ page }) => {
 	await expect(app.getByRole("button", { name: "Add" })).toBeVisible({ timeout: 30_000 });
 	await app.getByRole("button", { name: "Add" }).click();
 	await expect(app.getByRole("dialog")).toBeVisible(); // held, named and done by the recorder
-	await expect.poll(() => sandbox.locator("ui5-textarea").evaluate((el) => el.value)).toContain('When I press the button "Add"');
+	await expect.poll(() => editor(sandbox).inputValue()).toContain('When I press the button "Add"');
 });
 
 test.describe("recording", () => {
-	test.use({ viewport: { width: 1400, height: 2000 } }); // the whole app in view: clicks land in it
+	test.use({ viewport: { width: 1600, height: 2000 } }); // the whole app in view: clicks land in it
 	test("clicks, typing and checks become steps that replay", async ({ page }) => {
 		test.setTimeout(180_000);
 		const problems = watch(page);
 		await page.goto("./");
 		const sandbox = page.locator(".sandbox");
 		await expect(sandbox.getByRole("button", { name: "Record" })).toBeEnabled({ timeout: 30_000 });
+		// into a file of its own, so it runs alone
+		await fileAction(sandbox, "New");
+		await page.getByRole("dialog").getByRole("textbox").fill("recorded");
+		await page.getByRole("dialog").getByRole("button", { name: "Create" }).click();
+		await expect(tab(sandbox, "recorded.feature")).toBeVisible();
+		await editor(sandbox).fill("Feature: My recording\n");
 		await sandbox.getByRole("button", { name: "Record" }).click();
 		await expect(sandbox.getByText(/Recording: use the app/)).toBeVisible(); // listening from now on
 		const app = page.frameLocator(".sandbox iframe");
-		// only the recorded scenario: the sample has some of the same lines
-		const editor = () => sandbox.locator("ui5-textarea").evaluate((el) => el.value.slice(el.value.indexOf("Scenario: Recorded")));
-		const idle = () => expect(sandbox).toHaveAttribute("data-recorder", "idle"); // the click is named and done
+		const recordedSoFar = () => editor(sandbox).inputValue();
+		const idle = () => expect(sandbox.locator(".sbx-viewer")).toHaveAttribute("data-recorder", "idle"); // the click is named and done
 		// what the steps wait for too: no dialog still opening (UI5 blocks keys in it until then)
 		const opened = async () => {
 			await expect(app.getByRole("dialog")).toBeVisible();
 			await expect(app.locator(".sapUiPopupInitial")).toHaveCount(0);
 		};
 		const recorded = async (line) => {
-			await expect.poll(editor, { message: `recorded: ${line}` }).toContain(line).catch(async (error) => {
-				const value = await editor();
-				throw new Error(`${error.message}\nrecorded so far:\n${value}`);
+			await expect.poll(recordedSoFar, { message: `recorded: ${line}` }).toContain(line).catch(async (error) => {
+				throw new Error(`${error.message}\nrecorded so far:\n${await recordedSoFar()}`);
 			});
 		};
+		const checks = page.locator(".sbx-checks .sapMLIB");
 
-		// the toggle shows the recording, and the helper the step a click would record
-		await expect(sandbox.getByRole("option", { name: "My recording" })).toHaveAttribute("aria-selected", "true");
+		// the helper shows the step a click would record
 		await app.getByRole("button", { name: "Add" }).hover();
 		await expect(sandbox.locator(".sbx-box span")).toHaveText('I press the button "Add"');
 		await app.getByRole("button", { name: "Add" }).click();
@@ -211,7 +258,7 @@ test.describe("recording", () => {
 		await recorded('And I press the button "Save" at the "dialog"');
 		await idle();
 		await app.getByText("Product \"Tablet\" added").click({ button: "right" });
-		await page.locator(".sbx-checks ui5-menu-item").first().click();
+		await checks.first().click();
 		await recorded('Then I should see the text "Product \\"Tablet\\" added"');
 		await app.getByRole("row").filter({ hasText: "Monitor" }).getByRole("button", { name: "Delete" }).click();
 		await app.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
@@ -220,22 +267,18 @@ test.describe("recording", () => {
 		// the table's counter: the title as it reads, and the rows it says it has (Tablet in, Monitor out)
 		await expect(app.getByText("Products (3)")).toBeVisible();
 		await app.getByText("Products (3)").click({ button: "right" });
-		const items = page.locator(".sbx-checks ui5-menu-item");
-		await expect.poll(() => items.evaluateAll((els) => els.map((el) => el.text))) // the label is a property
-			.toEqual(['I should see the title "Products (3)"', "I should see 3 rows"]);
-		await items.nth(1).click();
+		await expect.poll(() => checks.allInnerTexts()).toEqual(['I should see the title "Products (3)"', "I should see 3 rows"]);
+		await checks.nth(1).click();
 		await recorded("Then I should see 3 rows");
 		await sandbox.getByRole("button", { name: "Stop recording" }).click();
-		expect(await editor()).toContain('And I write "Tablet" into "Name" at the "dialog"');
 
-		// what was recorded replays on its own; the example is untouched
-		expect(await editor()).toContain('Given I open the site "Products"');
-		await sandbox.getByRole("option", { name: "Fast" }).click();
-		await sandbox.getByRole("button", { name: "Run" }).click();
+		// what was recorded replays on its own; the sample is untouched
+		expect(await recordedSoFar()).toContain('Given I open the site "Products"');
+		await speed(sandbox, "Fast");
+		await run(sandbox).click();
 		await expect(sandbox.getByText(/1 scenario · 1 passed/)).toBeVisible({ timeout: 90_000 });
-		await sandbox.getByRole("tab", { name: "Feature" }).click(); // Run showed the results
-		await sandbox.getByRole("option", { name: "Example" }).click();
-		expect(await sandbox.locator("ui5-textarea").evaluate((el) => el.value)).not.toContain("Scenario: Recorded");
+		await tab(sandbox, "products.feature").click();
+		await expect(editor(sandbox)).not.toHaveValue(/Scenario: Recorded/);
 		expect(problems).toEqual([]);
 	});
 });

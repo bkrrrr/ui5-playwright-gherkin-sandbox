@@ -1,14 +1,13 @@
 # ui5-playwright-gherkin-sandbox
 
-Try [ui5-playwright-gherkin](https://github.com/bkrrrr/ui5-playwright-gherkin) in the browser: an editor
-with a sample feature, a step builder, a recorder, a step reference and live results, running the
-steps against an OpenUI5 app in a frame. No Node, no browser driver, nothing sent anywhere.
+Try [ui5-playwright-gherkin](https://github.com/bkrrrr/ui5-playwright-gherkin) in the browser: feature
+files in tabs (new, disable, delete), an editor, a step builder, a recorder, a step reference and live
+results, running the steps against an OpenUI5 app in a frame. No Node, no browser driver, nothing sent anywhere.
 
 **[Live demo](https://bkrrrr.github.io/ui5-playwright-gherkin-sandbox/)**
 
 One dependency that wires it all up: the steps from `ui5-playwright-gherkin`, the runner and driver
-from [sandbox-playwright-gherkin](https://github.com/bkrrrr/sandbox-playwright-gherkin), and the UI in UI5 Web
-Components.
+from [sandbox-playwright-gherkin](https://github.com/bkrrrr/sandbox-playwright-gherkin), and the UI in OpenUI5.
 
 ## Use it
 
@@ -23,23 +22,28 @@ const sandbox = await mount(document.querySelector("#sandbox"), {
 	base: "app/",                     // where the app and the feature are, relative to the page
 	app: "index.html",                // the OpenUI5/SAPUI5 app's page, same-origin
 	feature: "products.feature",      // the sample feature in the editor
-	sites: { Products: "index.html" } // for Given I open the site "Products" (as ui5Sites)
+	sites: { Products: "index.html" }, // for Given I open the site "Products" (as ui5Sites)
+	keep: "my-sandbox"                // optional: keep the user's files in localStorage under this key
 });
-sandbox.run(); sandbox.stop();
+sandbox.run(); sandbox.runAll(); sandbox.stop();
 ```
 
 Bundle it for browsers with the `browser` export condition (Rolldown, Vite, ...), so
 ui5-playwright-gherkin's `#expect` resolves to the browser one.
 
-- **The app under test** is any OpenUI5 or SAPUI5 app. The sandbox's own panel (editor, buttons,
-  results) is drawn with UI5 Web Components, which come with the package; a page that uses them too
-  shares one copy (npm installs one when the versions fit), since each custom element exists once.
+- **The app under test** is any OpenUI5 or SAPUI5 app. The sandbox itself is OpenUI5 (sap.m, sap.f):
+  it uses the page's OpenUI5 when there is one, else boots the app's (`resources/sap-ui-core.js`, or
+  the `ui5` option). `theme` picks the theme.
+- **Feature files:** one tab each. *Disable* puts `@skip` on the Feature line; *Run all* runs every
+  file without it, *Run* the one shown. *Record* adds a scenario to the file shown.
+- **The parts**, for a page with a layout of its own: `createFeatures`, `createViewer`,
+  `browserStore` (any store with `list/read/write/remove` works, a Git host's for instance), `runFiles`.
 
 - **The app** must be served from the same origin as the page: the steps reach into its frame.
 - **Styles** come with `mount()` (adopted style sheets, no `<style>` element or file to link), and
   follow the SAP theme parameters (`--sap…`). Restyle them with `--sbx-line`, `--sbx-muted`,
   `--sbx-accent-text`, `--sbx-font`, `--sbx-mono`, `--sbx-surface`, `--sbx-tint`,
-  `--sbx-tint-strong`, `--sbx-radius` and `--sbx-ease` on the element or an ancestor
+  `--sbx-tint-strong`, `--sbx-radius`, `--sbx-ease` and `--sbx-height` on the element or an ancestor
   ([src/styles.js](src/styles.js)).
 - **Content Security Policy:** works under `script-src 'self'`. Typed step definitions are not
   offered, since they would need `new Function`.

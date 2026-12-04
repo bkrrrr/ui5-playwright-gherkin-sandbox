@@ -1,16 +1,15 @@
 // The sandbox's styles, adopted by the document (or shadow root) it is mounted in: nothing to load
 // or link, and no inline <style>, so a strict Content Security Policy needs no exception.
 //
-// Colours, fonts and corners follow the SAP theme parameters UI5 Web Components set (--sap…). A
-// page restyles the sandbox with these custom properties, on the mount element or any ancestor:
+// Colours, fonts and corners follow the theme parameters OpenUI5 sets (--sap…). A page restyles the
+// sandbox with these custom properties, on the mount element or any ancestor:
 //
 //   --sbx-line         borders                       --sbx-surface      the address bar, snippets
 //   --sbx-muted        hints, durations              --sbx-tint         the step preview, examples
 //   --sbx-accent-text  the current step, examples    --sbx-tint-strong  an example on hover
-//   --sbx-font         text                          --sbx-radius       corners of the app and fields
+//   --sbx-font         text                          --sbx-radius       corners of the app
 //   --sbx-mono         code                          --sbx-ease         the highlight box's motion
-//   --sbx-accent       the box where a step acts     --sbx-sticky-top   where the app floats, below a sticky header (1rem)
-//   --sbx-app-height   the app's height on wide screens (default: the window's, up to 42rem)
+//   --sbx-accent       the box where a step acts     --sbx-height       the sandbox's height (mount())
 //
 // The selectors are plain classes (.sbx-…, .pg-…), after the page's own style sheets: a page rule
 // with a more specific selector wins.
@@ -30,68 +29,71 @@ const negative = "var(--sapNegativeColor, #e00)";
 const positive = "var(--sapPositiveColor, #2b7c2b)";
 
 export const css = `
-/* the app on the left, the panel on the right. The panel grows with its content and the page
-   scrolls; the app keeps one size and floats along (sticky), so it never jumps. Stacked on narrow
-   screens. */
-.sbx { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem; align-items: start;
-	scroll-margin-top: var(--sbx-sticky-top, 1rem);
-	/* at least the window below the header: a run can always bring the app to the top, and the page
-	   does not shrink when the editor gives way to the (still empty) results */
-	min-height: calc(100vh - var(--sbx-sticky-top, 1rem)); }
-@media (max-width: 60rem) { .sbx { grid-template-columns: 1fr; min-height: 0; } .sbx .sbx-browser { position: relative; top: auto; height: 28rem; } }
-.sbx-browser { position: sticky; top: var(--sbx-sticky-top, 1rem); z-index: 1;
-	height: var(--sbx-app-height, min(42rem, calc(100vh - var(--sbx-sticky-top, 1rem) - 1.5rem))); display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-	border-radius: ${radius}; border: 1px solid ${line}; background: var(--sapBackgroundColorDefault, #fff); }
-.sbx-chrome { display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem; font-size: .8125rem; color: ${muted};
+/* mount(): the two columns get a height of their own; each scrolls inside */
+.sbx-root { position: relative; display: block; box-sizing: border-box; height: var(--sbx-height, min(52rem, calc(100vh - 2rem))); }
+.sbx-root > .sapFFCL { height: 100%; }
+
+/* the app: kept over its place (viewer.js), never inside it */
+.sbx-viewer-spot { width: 100%; height: 100%; }
+.sbx-viewer { position: absolute; z-index: 1; display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
+	border-radius: ${radius}; border: 1px solid ${line}; background: var(--sapBackgroundColor, #fff); }
+.sbx-chrome { flex: none; display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem; font: .8125rem ${font}; color: ${muted};
 	border-bottom: 1px solid ${line}; background: ${surface}; }
 .sbx-dots { display: inline-flex; gap: .3rem; }
 .sbx-dots i { width: .6rem; height: .6rem; border-radius: 50%; background: ${line}; }
 .sbx-addr { font-family: ${mono}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sbx-now { margin-left: auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: ${accentText}; }
-.sbx-viewport { position: relative; flex: 1; min-height: 0; }
-.sbx-viewport iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.sbx-note { flex: none; padding: .5rem .75rem; font: .8125rem/1.4 ${font}; color: var(--sapInformativeTextColor, #0064d9);
+	background: var(--sapInformationBackgroundColor, #e8f3ff); border-bottom: 1px solid ${line}; }
+.sbx-note[hidden] { display: none; }
+.sbx-viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.sbx-viewport iframe { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; border: 0; background: #fff; transform-origin: 0 0; }
+.sbx-viewer[data-recorder="busy"] .sbx-viewport { cursor: progress; }
 .sbx-box { position: absolute; pointer-events: none; border: 2px solid ${accent}; border-radius: .375rem;
 	background: color-mix(in srgb, ${accent} 12%, transparent); transition: all .15s ${ease}, opacity .4s ${ease}; }
+.sbx-box[hidden] { display: none; }
 .sbx-box.sbx-fading { opacity: 0; }
 .sbx-box[data-passed="yes"] { border-color: ${positive}; background: color-mix(in srgb, ${positive} 12%, transparent); }
 .sbx-box span { position: absolute; left: -2px; bottom: 100%; margin-bottom: 2px; padding: .1rem .4rem; border-radius: .25rem;
-	font-size: .75rem; color: #fff; background: ${accent}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	font: .75rem ${font}; color: #fff; background: ${accent}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sbx-box[data-passed="yes"] span { background: ${positive}; }
 .sbx-box[data-passed="unnamed"] { border-color: ${negative}; background: color-mix(in srgb, ${negative} 12%, transparent); }
 .sbx-box[data-passed="unnamed"] span { background: ${negative}; }
-.sbx-panel { display: flex; flex-direction: column; min-width: 0; }
-.sbx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .25rem; }
-.sbx-spacer { flex: 1; }
-.sbx-doc { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; }
-/* a step scrolled to stays clear of a sticky page header */
-.sbx-results ui5-li-custom { scroll-margin-top: calc(var(--sbx-sticky-top, 1rem) + 1rem); scroll-margin-bottom: 1.5rem; }
-/* the editor grows with its text: its measuring copy must use the same (monospace) font */
-.sbx-code { width: 100%; font-family: ${mono}; --sapFontFamily: ${mono}; }
-.sbx-hint { margin: .5rem .25rem; color: ${muted}; font-size: .8125rem; }
-.sbx-row { display: flex; align-items: flex-start; gap: .625rem; padding: .375rem 0; width: 100%; }
-.sbx-row ui5-icon { flex: none; margin-top: .2rem; }
-.sbx-step { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; white-space: normal; line-height: 1.4; }
+.sbx-checks-opener { position: absolute; width: 1px; height: 1px; pointer-events: none; }
+
+/* the feature files */
+.sbx-features .sapMPageEnableScrolling { padding: 0 .5rem 1rem; }
+.sbx-files .sapMITBContent { padding: 0; }
+/* the editor grows with its text (fitEditor in features.js); code is monospace */
+.sbx-code textarea { overflow: hidden; resize: none; font-family: ${mono}; font-size: .8125rem; line-height: 1.45; }
+.sbx-hint { display: block; margin: .5rem .25rem; color: ${muted}; font-size: .8125rem; }
+
+/* results */
+.sbx-results { font: .875rem/1.4 ${font}; }
+.sbx-group h4 { margin: .75rem 0 .25rem; font-size: .875rem; }
+.sbx-group ul { margin: 0; padding: 0; list-style: none; }
+.sbx-row { display: flex; align-items: flex-start; gap: .625rem; padding: .375rem 0; border-bottom: 1px solid ${line};
+	scroll-margin: 1rem 0; }
+.sbx-icon { flex: none; width: 1rem; margin-top: .1rem; text-align: center; font-size: 1rem; }
+.sbx-Positive { color: ${positive}; } .sbx-Negative { color: ${negative}; } .sbx-Critical { color: var(--sapCriticalColor, #e76500); }
+.sbx-Information { color: ${accent}; } .sbx-Neutral { color: ${muted}; }
+.sbx-step { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; white-space: normal; }
 .sbx-step em { font-style: normal; color: ${accentText}; }
 .sbx-ms { flex: none; color: ${muted}; font-size: .75rem; }
 .sbx-error, .sbx-snippet { margin: 0; width: 100%; box-sizing: border-box; white-space: pre-wrap; font-family: ${mono}; font-size: .75rem;
 	padding: .375rem .5rem; border-radius: .375rem; }
 .sbx-error { color: var(--sapNegativeTextColor, #a00); background: color-mix(in srgb, ${negative} 8%, transparent); }
 .sbx-snippet { background: ${surface}; }
-.sbx-checks-opener { position: absolute; width: 1px; height: 1px; pointer-events: none; }
-.sbx-recording { margin-bottom: .5rem; }
-[data-recorder="busy"] .sbx-viewport { cursor: progress; }
+.sbx-copy { border: 0; padding: .25rem .5rem; border-radius: .375rem; cursor: pointer; font: .8125rem ${font}; color: ${accentText}; background: ${tint}; }
 
 /* the step builder and the step reference */
-.pg-builder { margin: .75rem 0 0; padding: .75rem; border: 1px solid ${line}; border-radius: ${radius};
-	display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: .5rem .75rem; }
-.pg-builder legend { padding: 0 .375rem; font-weight: 700; font-size: .875rem; }
-.pg-field { display: flex; flex-direction: column; gap: .125rem; min-width: 0; }
-.pg-field[hidden] { display: none; }
-.pg-field ui5-select, .pg-field ui5-input { width: 100%; }
-.pg-out { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.sbx-builder { margin-top: .75rem; }
+.pg-builder { gap: .5rem .75rem; }
+.pg-field { flex: 1 1 11rem; min-width: 0; }
+.pg-out { gap: .5rem; margin-top: .75rem; }
 .pg-preview { flex: 1; min-width: 12rem; font-family: ${mono}; font-size: .8125rem; padding: .375rem .5rem; border-radius: .375rem; background: ${tint}; }
 .pg-preview.pg-problem { background: none; color: ${muted}; font-family: ${font}; }
-.pg-reference { font-size: .875rem; }
+.pg-reference { font: .875rem/1.45 ${font}; color: var(--sapTextColor, #1d2d3e); }
 .pg-reference h3 { margin: 1rem 0 .25rem; font-size: .9375rem; }
 .pg-reference ul { margin: 0; padding-left: 1.1rem; }
 .pg-reference dl { margin: 0; }

@@ -1,6 +1,6 @@
 // Runs first, before anything is drawn: picks the Horizon theme that matches the visitor's system
-// settings (light, dark, high contrast), for the page (<html data-theme>) and for UI5 Web
-// Components (their data-ui5-config). Nothing is stored; no cookie, no localStorage.
+// settings (light, dark, high contrast), for the page (<html data-theme>); main.js gives it to
+// OpenUI5. Nothing is stored; no cookie, no localStorage.
 (function () {
 	"use strict";
 	var media = function (q) { return window.matchMedia && window.matchMedia(q).matches; };

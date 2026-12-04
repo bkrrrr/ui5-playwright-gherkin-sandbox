@@ -72,13 +72,11 @@ main { display: block; padding-block: 1rem 4rem; }
 .card p { margin: 0 0 .5rem; font-size: .9375rem; }
 .card .meta { color: var(--muted); font-size: .8125rem; margin: 0; }
 
-/* ---------- the sandbox: room reserved before it loads, so nothing moves ---------- */
-.sandbox { min-height: 40rem; margin: 1.5rem 0 2.5rem; padding: 1rem; border-radius: var(--as-radius);
+/* ---------- the sandbox: as tall as the window under the header; reserved before it loads ---------- */
+.sandbox { --sbx-height: min(52rem, calc(100dvh - var(--header-h) - 2rem)); height: var(--sbx-height); box-sizing: border-box; scroll-margin: calc(var(--header-h) + 1rem) 0 1rem; margin: 1.5rem 0 2.5rem; padding: 1rem; border-radius: var(--as-radius);
 	--sbx-line: var(--line); --sbx-muted: var(--muted); --sbx-font: var(--font); --sbx-mono: var(--mono);
 	--sbx-surface: var(--as-glass-strong); --sbx-tint: var(--as-tint); --sbx-tint-strong: var(--as-tint-strong);
-	--sbx-accent-text: var(--as-accent-text); --sbx-radius: var(--as-radius-control); --sbx-ease: var(--as-ease);
-	--sbx-sticky-top: calc(var(--header-h) + 1rem); }
-@media (max-width: 60rem) { .sandbox { min-height: 65rem; } }
+	--sbx-accent-text: var(--as-accent-text); --sbx-radius: var(--as-radius-control); --sbx-ease: var(--as-ease); }
 .sandbox-fallback { margin: 0; padding: 2rem; color: var(--muted); }
 
 /* ---------- footer ---------- */

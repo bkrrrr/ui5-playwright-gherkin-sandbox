@@ -1,8 +1,7 @@
-// The demo page's browser code: the theme follows the system, and the sandbox mounts. Bundled by
-// scripts/build-demo.js into assets/; boot.js has picked the first theme before anything is drawn.
+// The demo page's browser code: the sandbox mounts, and its theme (OpenUI5) follows the system's.
+// Bundled by scripts/build-demo.js into assets/; boot.js has picked the first theme before anything is drawn.
 
-import { setTheme } from "@ui5/webcomponents-base/dist/config/Theme.js";
-import { mount } from "../src/index.js";
+import { mount, setTheme } from "../src/index.js";
 
 const media = (query) => window.matchMedia(query);
 function systemTheme() {
@@ -19,4 +18,4 @@ for (const query of ["(prefers-color-scheme: dark)", "(prefers-contrast: more)",
 }
 
 const sandbox = document.querySelector("[data-sandbox]");
-mount(sandbox, JSON.parse(sandbox.dataset.sandbox));
+mount(sandbox, { ...JSON.parse(sandbox.dataset.sandbox), theme: systemTheme() });
