@@ -28,8 +28,8 @@ const sandbox = await mount(document.querySelector("#sandbox"), {
 sandbox.run(); sandbox.runAll(); sandbox.stop();
 ```
 
-Bundle it for browsers with the `browser` export condition (Rolldown, Vite, ...), so
-ui5-playwright-gherkin's `#expect` resolves to the browser one.
+Bundle it for browsers (Rolldown, Vite, ...) with an alias `#expect` → `sandbox-playwright-gherkin/dom`:
+ui5-playwright-gherkin's `#expect` is Playwright's, and the bundle swaps in the browser one.
 
 - **The app under test** is any OpenUI5 or SAPUI5 app. The sandbox itself is OpenUI5 (sap.m, sap.f):
   it uses the page's OpenUI5 when there is one, else boots the app's (`resources/sap-ui-core.js`, or

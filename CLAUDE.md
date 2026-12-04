@@ -19,8 +19,8 @@ https://bkrrrr.github.io/ui5-playwright-gherkin-sandbox/. License: PolyForm Nonc
 The wiring (registry, `createPage`, world with a `Ui5Page`) lives here, not in the libraries: the
 place that puts things together owns the glue. ui5-playwright-gherkin exposes browser-safe paths for
 it: `/steps/index` (`defineSteps`), `/page` (`Ui5Page`), `/record`, `/steps.json`. Its main entry
-imports `@playwright/test`, so never import it here. Bundle with the `browser` export condition, so
-its `#expect` resolves to sandbox-playwright-gherkin's `expect`.
+imports `@playwright/test`, so never import it here. It knows nothing of the sandbox: a
+bundle aliases its `#expect` to `sandbox-playwright-gherkin/dom` (as scripts/build-demo.js does).
 
 The homepage (archsoft.de and abnamo.de, `../New Folder With Items/homepage`, GitHub) uses this package on
 `/technology/ui5-playwright-gherkin/` and builds the demo app with `build-app`.
