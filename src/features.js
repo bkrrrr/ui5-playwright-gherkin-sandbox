@@ -123,10 +123,10 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	const recordButton = new Button({ text: TEXT.record, icon: "sap-icon://record", enabled: false, layoutData: always(), press: () => (rec ? stopRecording() : record()) });
 	// with parts, Record goes with the run controls (the host's), and the file actions come here: as icons
 	// (their names as tooltips), so that they fit next to the sections and never go into a menu
-	if (hostControls) {
-		runControls.push(recordButton);
-		for (const b of [newButton, disableButton, deleteButton]) b.setTooltip(b.getText()).setText("").setLayoutData(always());
-	}
+	// (with parts "host" the host places them: they keep their names and may go into its overflow)
+	const iconsOnly = hostControls && !hostFiles;
+	if (hostControls) runControls.push(recordButton);
+	if (iconsOnly) for (const b of [newButton, disableButton, deleteButton]) b.setTooltip(b.getText()).setText("").setLayoutData(always());
 	const sectionBar = new OverflowToolbar({ style: "Clear", content: hostFiles ? [] : hostControls
 		? [sections, new ToolbarSpacer(), newButton, disableButton, deleteButton]
 		: [sections, new ToolbarSpacer(), recordButton] });
@@ -240,7 +240,7 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	function updateDisabledButton() {
 		const disabled = isDisabled(editor.value());
 		const label = disabled ? TEXT.enable : TEXT.disable;
-		(hostControls ? disableButton.setTooltip(label) : disableButton.setText(label)).setIcon(disabled ? "sap-icon://show" : "sap-icon://hide");
+		(iconsOnly ? disableButton.setTooltip(label) : disableButton.setText(label)).setIcon(disabled ? "sap-icon://show" : "sap-icon://hide");
 		if (current && disabledOf.get(current) !== disabled) {
 			disabledOf.set(current, disabled);
 			const tab = tabs?.getItems().find((t) => t.getKey() === current);
