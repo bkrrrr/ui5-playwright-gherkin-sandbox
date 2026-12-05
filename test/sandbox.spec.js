@@ -37,6 +37,12 @@ const editor = (sandbox) => sandbox.locator(".sbx-code");
 const source = (sandbox) => editor(sandbox).evaluate((el) => sap.ui.require("sap/ui/core/Element").closestTo(el).getAceEditor().getValue());
 const write = (sandbox, text) => editor(sandbox).evaluate((el, t) => sap.ui.require("sap/ui/core/Element").closestTo(el).getAceEditor().setValue(t, 1), text);
 const popup = (page) => page.locator(".ace_autocomplete");
+// Escape closes the suggestions; without them it moves the focus to the editor's frame (Ace's keyboard mode)
+const closeSuggestions = async (page) => {
+	await page.waitForTimeout(400);
+	if (await popup(page).isVisible()) await page.keyboard.press("Escape");
+	await expect(popup(page)).toBeHidden();
+};
 /** The run speed, a Select in the toolbar. */
 async function speed(sandbox, name) {
 	await sandbox.locator(".sapMSltLabel[title='Speed']").click(); // the Select as a user sees it (its combobox lies under the label)
@@ -197,18 +203,17 @@ test("the editor marks steps no sentence matches, indents keyword lines as they 
 	await editor(sandbox).locator(".ace_content").click();
 	await page.keyboard.press("Control+End");
 	await page.keyboard.type("Scenario:");
-	await page.keyboard.press("Escape");
-	await expect(popup(page)).toBeHidden(); // Enter would take a suggestion
+	await closeSuggestions(page); // Enter would take a suggestion
 	await page.keyboard.press("Enter");
 	await page.keyboard.type("Then ");
-	await page.keyboard.press("Escape");
-	await expect.poll(() => source(sandbox)).toMatch(/\n {2}Scenario:\n {4}Then \n?$/); // formatted meanwhile: the end of the file gets its line break
+	await closeSuggestions(page);
+	await expect.poll(() => source(sandbox), { timeout: 6000 }).toMatch(/\n {2}Scenario:\n {4}Then \n?$/); // formatted meanwhile: the end of the file gets its line break
 	// a pause in typing formats too: the cursor stays after what was typed, with its space, and typing goes on
 	await page.keyboard.type("I should see rows");
-	await page.keyboard.press("Escape");
+	await closeSuggestions(page);
 	await page.keyboard.press("Enter");
 	await page.keyboard.type("      |x|yy| "); // one row: after Enter, Ace starts the next with its own "|"
-	await page.keyboard.press("Escape");
+	await closeSuggestions(page);
 	await expect.poll(() => source(sandbox), { timeout: 6000 }).toMatch(/\n {4}Then I should see rows\n {6}\| x \| yy \| \n$/);
 	await page.keyboard.type("!");
 	await expect.poll(() => source(sandbox)).toMatch(/\| x \| yy \| !\n$/);
@@ -285,7 +290,7 @@ test("recording goes on when the app loads a new page", async ({ page }) => {
 	await expect(sandbox.getByText(/Recording: use the app/)).toBeVisible();
 	const app = page.frameLocator(".sandbox iframe");
 	// a new document in the app's frame, as a link or another app would load
-	await page.frames()[1].evaluate(() => location.reload());
+	await page.frames()[1].evaluate(() => { setTimeout(() => location.reload(), 0); }); // not inside the evaluation (WebKit ends it with the page)
 	await expect(app.getByRole("button", { name: "Add" })).toBeVisible({ timeout: 30_000 });
 	await app.getByRole("button", { name: "Add" }).click();
 	await expect(app.getByRole("dialog")).toBeVisible(); // held, named and done by the recorder

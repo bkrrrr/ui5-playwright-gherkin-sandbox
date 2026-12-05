@@ -65,8 +65,9 @@ The homepage (archsoft.de and abnamo.de, `../New Folder With Items/homepage`, Gi
 - The editor is OpenUI5's CodeEditor (Ace) in Gherkin (`src/editor.js`), and grows with its text.
   Its help is plain code in `src/assist.js` (no Ace): suggestions slot by slot (sentence, kind, the
   names the app shows and the file uses, location, area, state), each derived from steps.json;
-  keyword lines take their indentation as they are typed; Format (Shift+Alt+F) is
-  @cucumber/gherkin-utils' pretty; steps no sentence matches are marked (`stepChecker` in engine.js,
+  keyword lines take their indentation as they are typed; the file is formatted
+  (@cucumber/gherkin-utils' pretty, only spaces and line breaks change) on leaving the editor and after
+  3 s without typing, Shift+Alt+F at once; steps no sentence matches are marked (`stepChecker` in engine.js,
   the run's own registry with the macros). Ctrl/Cmd + Enter runs. build-app keeps only the Ace files
   it loads. Right-click checks open in a popover and include
   `Then I should see <n> rows` (`countCheck` from ui5-playwright-gherkin/record) next to the title.

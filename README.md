@@ -46,6 +46,10 @@ ui5-playwright-gherkin's `#expect` is Playwright's, and the bundle swaps in the 
   gives the results' title as runs go ("Run · 2 not passed"). `parts: "controls"` hands over only the
   run controls: the results stay with the files (Feature | Run | Help). Abnamo's workbench puts the
   files with their results in one column, and the run controls over the app in the next.
+  `parts: "host"` hands over everything: `control` is the editor alone (no file tabs, no sections), `help`
+  the step reference, `results` the results, `controls` the buttons by name (`run`, `runAll`, `stop`,
+  `speed`, `record`, `newFile`, `disable`, `delete`); the host lists the files (`files()`,
+  `onFiles(files, current)`) and shows one with `open(path)`.
 
 - **The app** must be served from the same origin as the page: the steps reach into its frame.
 - **Styles** come with `mount()` (adopted style sheets, no `<style>` element or file to link), and

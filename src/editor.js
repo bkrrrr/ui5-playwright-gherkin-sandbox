@@ -43,7 +43,8 @@ export async function createEditor({ label, names = () => [], sites = () => [], 
 			if (!quiet) onChange();
 			if (!quiet && !tidying && formatAfter) {
 				clearTimeout(pause);
-				pause = setTimeout(() => format({ typing: true }), formatAfter);
+				const waited = () => (Date.now() - keyAt < 500 ? (pause = setTimeout(waited, 500)) : format({ typing: true }));
+				pause = setTimeout(waited, formatAfter);
 			}
 			queueCheck();
 		}
@@ -55,12 +56,22 @@ export async function createEditor({ label, names = () => [], sites = () => [], 
 	ace.textInput.getElement().setAttribute("aria-label", label);
 	ace.on("focus", () => { touched = true; });
 	// a leaving that lasts: Safari's Ace blurs for a moment while it handles a key (a format then loses the
-	// key), and the suggestions' list takes the focus for a while; not when another file came in meanwhile
+	// key), and the suggestions' list takes the focus for a while; not when another file came in meanwhile.
+	// Escape moves the focus from the text to the editor's frame (Ace's keyboard mode, to tab on), and Enter
+	// back: that is not leaving it either
 	let loads = 0;
+	const inside = () => ace.isFocused() || ace.container.contains(document.activeElement);
 	ace.on("blur", () => {
 		const loaded = loads;
-		setTimeout(() => { if (loaded === loads && !ace.isFocused() && !ace.completer?.activated) format(); }, 150);
+		setTimeout(() => { if (loaded === loads && !inside() && !ace.completer?.activated) format(); }, 150);
 	});
+	ace.renderer.scroller.addEventListener("blur", () => {
+		const loaded = loads;
+		setTimeout(() => { if (loaded === loads && !inside() && !ace.completer?.activated) format(); }, 150);
+	});
+	// a pause means no keys either (arrows, Escape): a format then never meets a key on its way
+	let keyAt = 0;
+	ace.container.addEventListener("keydown", () => { keyAt = Date.now(); }, true);
 
 	// CodeEditor writes its value into Ace on every rendering: keep the cursor and the marks
 	const rendered = control.onAfterRendering;

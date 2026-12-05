@@ -1,6 +1,6 @@
 {
   "name": "ui5-playwright-gherkin-sandbox",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Try ui5-playwright-gherkin in the browser: feature files with an editor, a step builder, a recorder and live results (OpenUI5), running the steps against a UI5 app",
   "homepage": "https://bkrrrr.github.io/ui5-playwright-gherkin-sandbox/",
   "repository": {

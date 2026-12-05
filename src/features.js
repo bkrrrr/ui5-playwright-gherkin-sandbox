@@ -53,15 +53,19 @@ const fileName = (path) => path.split("/").pop();
  * @param {(path: string) => void} [options.onSaved]
  * @param {(activity: { kind: "run" | "record", active: boolean }) => void} [options.onActivity]  a phone layout shows the app meanwhile
  * @param {string} [options.select]  the file to show first
- * @param {boolean | "all" | "controls"} [options.parts]  for a host that lays the parts out itself. true or "all": `control`
+ * @param {boolean | "all" | "controls" | "host"} [options.parts]  for a host that lays the parts out itself. true or "all": `control`
  *   then holds the files and the editor only (Feature | Help), and the run controls (`runControls`) and the results
  *   (`results`) are the host's to place. "controls": only the run controls are the host's; the results stay in
- *   `control` (Feature | Run | Help)
+ *   `control` (Feature | Run | Help). "host": every part is the host's: `control` is the editor alone (no file tabs,
+ *   no sections), `help` the step reference, `results` the results, `controls` the buttons by name, and the files
+ *   are chosen through `files()`, `open(path)` and `newFile()`; `onFiles` tells when they change
+ * @param {(files: { path: string, disabled: boolean }[], current: string | null) => void} [options.onFiles]  with parts "host"
+ * @param {() => void} [options.onFeature]  with parts "host": the editor should come into view (an example from the help was added)
  * @param {(results: { title: string, show: boolean }) => void} [options.onResults]  with parts: the results' title
  *   ("Run · 2 not passed"), and show: true when a run starts and the host should bring the results into view
  */
 export async function createFeatures({ store, viewer, appUrl, sites = {}, macros = () => null, runner, recorder, onSaved = () => {}, onActivity = () => {}, select,
-	parts = false, onResults = () => {} }) {
+	parts = false, onResults = () => {}, onFiles = () => {}, onFeature = () => {} }) {
 	const [Page, OverflowToolbar, ToolbarSpacer, Button, SegmentedButton, SegmentedButtonItem, IconTabBar, IconTabFilter, VBox,
 		MessageStrip, Text, Label, Select, Item, Input, HTML, Panel, FlexBox, MessageToast, MessageBox, Dialog,
 		ResponsivePopover, List, StandardListItem, IconPool, InvisibleText, OverflowToolbarLayoutData, IllustratedMessage] = await use(["sap/m/Page", "sap/m/OverflowToolbar", "sap/m/ToolbarSpacer",
@@ -73,7 +77,8 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	// parts: true (or "all"): the run controls and the results are the host's; "controls": the run controls only,
 	// the results stay here (Feature | Run | Help)
 	const hostControls = Boolean(parts);
-	const hostResults = parts === true || parts === "all";
+	const hostFiles = parts === "host";
+	const hostResults = parts === true || parts === "all" || hostFiles;
 	adoptStyles(document);
 	let delay = 350;
 	let controller = null; // the run now
@@ -122,7 +127,7 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		runControls.push(recordButton);
 		for (const b of [newButton, disableButton, deleteButton]) b.setTooltip(b.getText()).setText("").setLayoutData(always());
 	}
-	const sectionBar = new OverflowToolbar({ style: "Clear", content: hostControls
+	const sectionBar = new OverflowToolbar({ style: "Clear", content: hostFiles ? [] : hostControls
 		? [sections, new ToolbarSpacer(), newButton, disableButton, deleteButton]
 		: [sections, new ToolbarSpacer(), recordButton] });
 
@@ -149,7 +154,7 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		new FlexBox({ wrap: "Wrap", items: [field(TEXT.builderVerb, verb), valueField, field(TEXT.builderKind, kind), field(TEXT.builderText, target), field(TEXT.builderWhere, where), rowField] }).addStyleClass("pg-builder"),
 		new FlexBox({ alignItems: "Center", items: [preview, addButton] }).addStyleClass("pg-out")
 	] }).addStyleClass("sbx-builder");
-	const featureSection = new VBox({ items: [parseErrors, editor.control, hint(TEXT.featureHint), builder] });
+	const featureSection = new VBox({ items: [parseErrors, editor.control, hint(TEXT.featureHint), builder] }).addStyleClass("sbx-feature");
 
 	const summary = new MessageStrip({ showIcon: true, visible: false });
 	const resultsEl = document.createElement("div");
@@ -168,20 +173,26 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		const example = e.target.closest("[data-example]");
 		if (example) insert(example.dataset.example);
 	});
-	const helpSection = new VBox({ visible: false, items: [hint(TEXT.stepsHint), dom(referenceEl)] });
+	const helpSection = new VBox({ visible: hostFiles, items: [hint(TEXT.stepsHint), dom(referenceEl)] }).addStyleClass("sbx-help");
 
 	const noFiles = new IllustratedMessage({ illustrationType: "sapIllus-NoEntries", illustrationSize: "Spot", title: TEXT.noFilesTitle, description: TEXT.noFiles,
 		visible: false, additionalContent: [new Button({ text: TEXT.newFile, icon: "sap-icon://add", type: "Emphasized", press: () => newFile() })] });
-	const tabs = new IconTabBar({ expandable: false, applyContentPadding: false, headerMode: "Inline", tabDensityMode: "Compact",
+	// with parts "host" there are no file tabs and no sections: the host lists the files and places the editor and the help
+	const tabs = hostFiles ? null : new IconTabBar({ expandable: false, applyContentPadding: false, headerMode: "Inline", tabDensityMode: "Compact",
 		select: (e) => { open(e.getParameter("key")); show("feature"); },
 		content: hostResults ? [noFiles, sectionBar, featureSection, helpSection] : [noFiles, sectionBar, featureSection, resultsSection, helpSection] }).addStyleClass("sbx-files");
-	const page = new Page({ showHeader: false, enableScrolling: true, content: hostControls ? [tabs] : [toolbar, tabs] }).addStyleClass("sbx-features");
+	const page = hostFiles ? new VBox({ items: [noFiles, featureSection] }).addStyleClass("sbx-features sbx-host")
+		: new Page({ showHeader: false, enableScrolling: true, content: hostControls ? [tabs] : [toolbar, tabs] }).addStyleClass("sbx-features");
 
 	let shown = "feature";
 	const resultsTitle = (title) => (hostResults ? onResults({ title, show: false }) : sectionItems.results.setText(title));
 	const show = (name) => {
 		if (hostResults && name === "results") {
 			onResults({ title: sectionItems.results.getText(), show: true });
+			return;
+		}
+		if (hostFiles) {
+			if (name === "feature") onFeature();
 			return;
 		}
 		shown = name;
@@ -195,24 +206,26 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	const disabledOf = new Map();
 	async function refresh(selectPath = current) {
 		const paths = (await store.list()).filter((p) => p.endsWith(".feature") && p.startsWith("features/"));
-		tabs.destroyItems();
+		tabs?.destroyItems();
+		disabledOf.clear();
 		for (const path of paths) {
 			const disabled = isDisabled(await store.read(path).catch(() => ""));
 			disabledOf.set(path, disabled);
-			tabs.addItem(new IconTabFilter({ key: path, text: fileName(path), tooltip: path + (disabled ? ` (${TEXT.disabled})` : ""),
+			tabs?.addItem(new IconTabFilter({ key: path, text: fileName(path), tooltip: path + (disabled ? ` (${TEXT.disabled})` : ""),
 				icon: disabled ? "sap-icon://hide" : "" }));
 		}
 		const next = paths.includes(selectPath) ? selectPath : paths[0] ?? null;
 		noFiles.setVisible(!next);
 		sectionBar.setVisible(Boolean(next));
-		if (next) show(shown);
+		if (hostFiles) featureSection.setVisible(Boolean(next));
+		else if (next) show(shown);
 		else for (const c of [featureSection, helpSection, ...(hostResults ? [] : [resultsSection])]) c.setVisible(false);
 		await open(next);
 	}
 	async function open(path) {
 		await flushSave();
 		current = path;
-		if (path) tabs.setSelectedKey(path);
+		if (path) tabs?.setSelectedKey(path);
 		editor.load(path ? await store.read(path).catch(() => "") : "");
 		editor.setEditable(Boolean(path));
 		parseErrors.setVisible(false);
@@ -220,15 +233,19 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		runButton.setEnabled(Boolean(path) && !controller && !rec);
 		runAllButton.setEnabled((await store.list()).some((p) => p.endsWith(".feature")) && !controller && !rec);
 		updateDisabledButton();
+		announce();
 	}
+	const listed = () => [...disabledOf].map(([path, disabled]) => ({ path, disabled }));
+	const announce = () => { if (hostFiles) onFiles(listed(), current); };
 	function updateDisabledButton() {
 		const disabled = isDisabled(editor.value());
 		const label = disabled ? TEXT.enable : TEXT.disable;
 		(hostControls ? disableButton.setTooltip(label) : disableButton.setText(label)).setIcon(disabled ? "sap-icon://show" : "sap-icon://hide");
 		if (current && disabledOf.get(current) !== disabled) {
 			disabledOf.set(current, disabled);
-			const tab = tabs.getItems().find((t) => t.getKey() === current);
+			const tab = tabs?.getItems().find((t) => t.getKey() === current);
 			tab?.setIcon(disabled ? "sap-icon://hide" : "").setTooltip(current + (disabled ? ` (${TEXT.disabled})` : ""));
+			announce();
 		}
 	}
 	// the editor's text is saved a moment after typing stops, and before anything else uses it
@@ -428,7 +445,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 	const busy = (on) => {
 		for (const b of [runButton, runAllButton, recordButton, newButton, deleteButton, disableButton]) b.setEnabled(!on && Boolean(current || b === newButton || b === runAllButton));
 		stopButton.setEnabled(on);
-		tabs.getItems().forEach((t) => t.setEnabled(!on));
+		tabs?.getItems().forEach((t) => t.setEnabled(!on));
 	};
 	async function execute(features, { tags } = {}) {
 		if (controller || rec || !features.length) return null;
@@ -577,8 +594,18 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 		control: page,
 		/** With parts (any): Run, Run all, Stop, Speed and Record, for the host's toolbar. */
 		runControls: hostControls ? runControls : null,
-		/** With parts true or "all": the results, a page that scrolls. */
+		/** With parts true, "all" or "host": the results, a page that scrolls. */
 		results: resultsPage,
+		/** With parts "host": the step reference (its examples are added to the file at the cursor). */
+		help: hostFiles ? helpSection : null,
+		/** With parts (any): the buttons by name, for the host to place. */
+		controls: hostControls ? { run: runButton, runAll: runAllButton, stop: stopButton, speed, record: recordButton,
+			newFile: newButton, disable: disableButton, delete: deleteButton } : null,
+		/** The feature files, each with whether it is disabled (@skip). */
+		files: listed,
+		/** Shows a file in the editor. */
+		open: async (path) => { if (path !== current) await (disabledOf.has(path) ? open(path) : refresh(path)); },
+		newFile: () => newFile(),
 		run, runAll,
 		stop: () => controller?.abort(new Error("Stopped")),
 		record, stopRecording,
@@ -593,6 +620,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 			checkMenu?.destroy();
 			page.destroy();
 			resultsPage?.destroy();
+			if (hostFiles) for (const c of [sectionBar, sections, helpSection, newButton, disableButton, deleteButton]) c.destroy();
 			if (hostControls) for (const c of runControls) c.destroy();
 		}
 	};
