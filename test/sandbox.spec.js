@@ -46,9 +46,7 @@ async function speed(sandbox, name) {
 async function fileAction(sandbox, name) {
 	const button = sandbox.locator(".sbx-features").getByRole("button", { name, exact: true });
 	if (!(await button.isVisible())) {
-		// the toolbar the button is in: the files' (New, Disable, Delete) or the sections' (Format)
-		const bar = name === "Format" ? ".sbx-files .sapMOTB" : ".sbx-features";
-		await sandbox.locator(`${bar} [id$='-overflowButton']`).first().click();
+		await sandbox.locator(".sbx-features [id$='-overflowButton']").first().click();
 	}
 	await sandbox.page().locator(".sapMPopover:visible, .sbx-features").getByRole("button", { name, exact: true }).first().click();
 }
@@ -179,7 +177,8 @@ test("the editor suggests sentences slot by slot, with what the app shows; Ctrl+
 	expect(problems).toEqual([]);
 });
 
-test("the editor marks steps no sentence matches, indents keyword lines as they are typed, and formats", async ({ page }) => {
+test("the editor marks steps no sentence matches, indents keyword lines as they are typed, and formats on leaving it and when typing pauses", async ({ page }) => {
+	test.setTimeout(90_000); // pauses of 3 s on purpose
 	await page.goto("./");
 	const sandbox = page.locator(".sandbox");
 	await expect(run(sandbox)).toBeEnabled({ timeout: 30_000 });
@@ -190,22 +189,39 @@ test("the editor marks steps no sentence matches, indents keyword lines as they 
 	await write(sandbox, 'Feature: Messy\nScenario: One\nGiven I open the site "Products"\n      When I fly away\n  # back to the list\nThen I should see rows\n|a|bb|\n');
 	await expect(editor(sandbox)).toHaveAttribute("data-marks", "1");
 	await expect(editor(sandbox).locator(".sbx-mark-warning")).toHaveCount(1);
-	await fileAction(sandbox, "Format");
+	// leaving the editor formats it
+	await editor(sandbox).locator(".ace_content").click();
+	await page.evaluate(() => document.activeElement?.blur());
 	await expect.poll(() => source(sandbox)).toBe('Feature: Messy\n\n  Scenario: One\n    Given I open the site "Products"\n    When I fly away\n    # back to the list\n    Then I should see rows\n      | a | bb |\n');
 	// a keyword line takes its place as it is typed
 	await editor(sandbox).locator(".ace_content").click();
 	await page.keyboard.press("Control+End");
 	await page.keyboard.type("Scenario:");
 	await page.keyboard.press("Escape");
+	await expect(popup(page)).toBeHidden(); // Enter would take a suggestion
 	await page.keyboard.press("Enter");
 	await page.keyboard.type("Then ");
 	await page.keyboard.press("Escape");
-	await expect.poll(() => source(sandbox)).toMatch(/\n {2}Scenario:\n {4}Then $/);
-	// a file that does not parse is not formatted
-	await write(sandbox, 'Feature: Messy\n  Scenario: One\n    When I press the button "Add"\n    Oops\n');
+	await expect.poll(() => source(sandbox)).toMatch(/\n {2}Scenario:\n {4}Then \n?$/); // formatted meanwhile: the end of the file gets its line break
+	// a pause in typing formats too: the cursor stays after what was typed, with its space, and typing goes on
+	await page.keyboard.type("I should see rows");
+	await page.keyboard.press("Escape");
+	await page.keyboard.press("Enter");
+	await page.keyboard.type("      |x|yy| "); // one row: after Enter, Ace starts the next with its own "|"
+	await page.keyboard.press("Escape");
+	await expect.poll(() => source(sandbox), { timeout: 6000 }).toMatch(/\n {4}Then I should see rows\n {6}\| x \| yy \| \n$/);
+	await page.keyboard.type("!");
+	await expect.poll(() => source(sandbox)).toMatch(/\| x \| yy \| !\n$/);
+	// what the formatter would drop (text after a row's last "|") stays, also after a pause
+	await page.waitForTimeout(3500);
+	expect(await source(sandbox)).toMatch(/\| x \| yy \| !\n$/);
+	// a file that does not parse is left as it is
+	const broken = 'Feature: Messy\n  Scenario: One\n    When I press the button "Add"\n    Oops\n';
+	await write(sandbox, broken);
 	await expect(editor(sandbox).locator(".sbx-mark-error")).toHaveCount(1);
-	await fileAction(sandbox, "Format");
-	await expect(page.getByText("Fix the marked lines first")).toBeVisible();
+	await page.evaluate(() => document.activeElement?.blur());
+	await page.waitForTimeout(3500);
+	expect(await source(sandbox)).toBe(broken);
 });
 
 test("feature files: new, disabled (Run all skips it), deleted", async ({ page }) => {

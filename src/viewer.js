@@ -28,7 +28,7 @@ export async function createViewer({ appUrl, stage = document.body, viewport, te
 	el.className = "sbx-viewer";
 	el.setAttribute("aria-label", label);
 	el.style.visibility = "hidden";
-	el.innerHTML = `<div class="sbx-chrome"><span class="sbx-dots"><i></i><i></i><i></i></span><span class="sbx-addr"></span><span class="sbx-now" hidden></span></div>
+	el.innerHTML = `<div class="sbx-chrome"><span class="sbx-addr"></span><span class="sbx-now" hidden></span></div>
 <div class="sbx-note" role="status" hidden></div>
 <div class="sbx-viewport"><iframe title="${esc(label)}"></iframe><div class="sbx-box" hidden><span></span></div><span class="sbx-checks-opener"></span></div>`;
 	const $ = (selector) => el.querySelector(selector);

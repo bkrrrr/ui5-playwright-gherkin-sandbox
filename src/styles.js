@@ -39,8 +39,6 @@ export const css = `
 	border-radius: ${radius}; border: 1px solid ${line}; background: var(--sapBackgroundColor, #fff); }
 .sbx-chrome { flex: none; display: flex; align-items: center; gap: .75rem; padding: .5rem .75rem; font: .8125rem ${font}; color: ${muted};
 	border-bottom: 1px solid ${line}; background: ${surface}; }
-.sbx-dots { display: inline-flex; gap: .3rem; }
-.sbx-dots i { width: .6rem; height: .6rem; border-radius: 50%; background: ${line}; }
 .sbx-addr { font-family: ${mono}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sbx-now { margin-left: auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: ${accentText}; }
 .sbx-note { flex: none; padding: .5rem .75rem; font: .8125rem/1.4 ${font}; color: var(--sapInformativeTextColor, #0064d9);

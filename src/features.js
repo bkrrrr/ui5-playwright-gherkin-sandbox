@@ -19,8 +19,7 @@ export const TEXT = {
 	feature: "Feature", results: "Run", help: "Help", section: "Show",
 	noFiles: "No feature files yet. New creates one.", noFilesTitle: "No feature files",
 	featureLabel: "Feature file",
-	featureHint: "Every step is verb · target · location: type a keyword and pick from the suggestions (Ctrl+Space shows them), slot by slot, with the names the app shows. Marked lines are steps no sentence matches. Ctrl/⌘ + Enter runs, Shift+Alt+F formats.",
-	format: "Format", formatHint: "Indent and align the file as Cucumber does (Shift+Alt+F)", cannotFormat: "Fix the marked lines first: the file does not parse",
+	featureHint: "Every step is verb · target · location: type a keyword and pick from the suggestions (Ctrl+Space shows them), slot by slot, with the names the app shows. Marked lines are steps no sentence matches. Ctrl/⌘ + Enter runs. The file is formatted as Cucumber does when you pause or leave it.",
 	stepsHint: "ui5-playwright-gherkin's sentences: every verb works with every target and location. Click an example to add it at the cursor.",
 	builder: "Add a step", builderVerb: "Do", builderValue: "Value", builderKind: "Control", builderText: "Text or label",
 	builderWhere: "Where", builderRow: "Row with text", builderAdd: "Add step", anyKind: "anything with this text",
@@ -117,13 +116,15 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		items: hostResults ? [sectionItems.feature, sectionItems.help] : Object.values(sectionItems),
 		selectionChange: (e) => show(e.getParameter("item").getKey()) });
 	const recordButton = new Button({ text: TEXT.record, icon: "sap-icon://record", enabled: false, layoutData: always(), press: () => (rec ? stopRecording() : record()) });
-	const formatButton = new Button({ text: TEXT.format, icon: "sap-icon://indent", tooltip: TEXT.formatHint, enabled: false, layoutData: mayHide(),
-		press: () => { if (!editor.format()) MessageToast.show(TEXT.cannotFormat); } });
-	// with parts, Record goes with the run controls (the host's), and the file actions come here
-	if (hostControls) runControls.push(recordButton);
+	// with parts, Record goes with the run controls (the host's), and the file actions come here: as icons
+	// (their names as tooltips), so that they fit next to the sections and never go into a menu
+	if (hostControls) {
+		runControls.push(recordButton);
+		for (const b of [newButton, disableButton, deleteButton]) b.setTooltip(b.getText()).setText("").setLayoutData(always());
+	}
 	const sectionBar = new OverflowToolbar({ style: "Clear", content: hostControls
-		? [sections, new ToolbarSpacer(), formatButton, newButton, disableButton, deleteButton]
-		: [sections, new ToolbarSpacer(), formatButton, recordButton] });
+		? [sections, new ToolbarSpacer(), newButton, disableButton, deleteButton]
+		: [sections, new ToolbarSpacer(), recordButton] });
 
 	const parseErrors = new MessageStrip({ type: "Error", showIcon: true, visible: false });
 	const editor = await createEditor({
@@ -215,14 +216,15 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		editor.load(path ? await store.read(path).catch(() => "") : "");
 		editor.setEditable(Boolean(path));
 		parseErrors.setVisible(false);
-		for (const b of [disableButton, deleteButton, recordButton, formatButton]) b.setEnabled(Boolean(path) && !controller);
+		for (const b of [disableButton, deleteButton, recordButton]) b.setEnabled(Boolean(path) && !controller);
 		runButton.setEnabled(Boolean(path) && !controller && !rec);
 		runAllButton.setEnabled((await store.list()).some((p) => p.endsWith(".feature")) && !controller && !rec);
 		updateDisabledButton();
 	}
 	function updateDisabledButton() {
 		const disabled = isDisabled(editor.value());
-		disableButton.setText(disabled ? TEXT.enable : TEXT.disable).setIcon(disabled ? "sap-icon://show" : "sap-icon://hide");
+		const label = disabled ? TEXT.enable : TEXT.disable;
+		(hostControls ? disableButton.setTooltip(label) : disableButton.setText(label)).setIcon(disabled ? "sap-icon://show" : "sap-icon://hide");
 		if (current && disabledOf.get(current) !== disabled) {
 			disabledOf.set(current, disabled);
 			const tab = tabs.getItems().find((t) => t.getKey() === current);
@@ -424,7 +426,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 
 	// ---------- runs ----------
 	const busy = (on) => {
-		for (const b of [runButton, runAllButton, recordButton, newButton, deleteButton, disableButton, formatButton]) b.setEnabled(!on && Boolean(current || b === newButton || b === runAllButton));
+		for (const b of [runButton, runAllButton, recordButton, newButton, deleteButton, disableButton]) b.setEnabled(!on && Boolean(current || b === newButton || b === runAllButton));
 		stopButton.setEnabled(on);
 		tabs.getItems().forEach((t) => t.setEnabled(!on));
 	};

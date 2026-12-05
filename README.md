@@ -34,12 +34,14 @@ ui5-playwright-gherkin's `#expect` is Playwright's, and the bundle swaps in the 
 - **The app under test** is any OpenUI5 or SAPUI5 app. The sandbox itself is OpenUI5 (sap.m, sap.f):
   it uses the page's OpenUI5 when there is one, else boots the app's (`resources/sap-ui-core.js`, or
   the `ui5` option). `theme` picks the theme.
+- **The editor** formats the file as Cucumber does when it loses the focus and when typing pauses
+  for 3 seconds (Shift+Alt+F at once), while the file parses; the cursor keeps its place.
 - **Feature files:** one tab each. *Disable* puts `@skip` on the Feature line; *Run all* runs every
   file without it, *Run* the one shown. *Record* adds a scenario to the file shown.
 - **The parts**, for a page with a layout of its own: `createFeatures`, `createViewer`,
   `browserStore` (any store with `list/read/write/remove` works, a Git host's for instance), `runFiles`.
   `createFeatures({ parts: true, onResults })` splits the feature files further: `control` holds the
-  files and the editor (Feature | Help, Format, New, Disable, Delete), `runControls` are Run, Run all,
+  files and the editor (Feature | Help, and New, Disable, Delete as icons), `runControls` are Run, Run all,
   Stop, Speed and Record for a toolbar of yours, and `results` is the results' page; `onResults({ title })`
   gives the results' title as runs go ("Run · 2 not passed"). `parts: "controls"` hands over only the
   run controls: the results stay with the files (Feature | Run | Help). Abnamo's workbench puts the
