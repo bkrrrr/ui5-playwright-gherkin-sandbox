@@ -61,7 +61,8 @@ export async function createViewer({ appUrl, stage = document.body, viewport, te
 		if (!host) return;
 		const r = spot?.isConnected ? spot.getBoundingClientRect() : null;
 		const s = host.getBoundingClientRect();
-		const shown = r && r.width > 0 && r.height > 0;
+		// shown: a place with a size, and not inside something hidden (a tab or column not shown, UI5's preserve area)
+		const shown = r && r.width > 0 && r.height > 0 && (spot.checkVisibility?.({ visibilityProperty: true }) ?? true);
 		const place = shown
 			? `${r.left - s.left - host.clientLeft + host.scrollLeft},${r.top - s.top - host.clientTop + host.scrollTop},${r.width},${r.height}`
 			: "hidden";

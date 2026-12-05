@@ -54,8 +54,10 @@ const fileName = (path) => path.split("/").pop();
  * @param {(path: string) => void} [options.onSaved]
  * @param {(activity: { kind: "run" | "record", active: boolean }) => void} [options.onActivity]  a phone layout shows the app meanwhile
  * @param {string} [options.select]  the file to show first
- * @param {boolean} [options.parts]  for a host that lays the parts out itself: `control` then holds the files and the
- *   editor only (Feature | Help), and the run controls (`runControls`) and the results (`results`) are the host's to place
+ * @param {boolean | "all" | "controls"} [options.parts]  for a host that lays the parts out itself. true or "all": `control`
+ *   then holds the files and the editor only (Feature | Help), and the run controls (`runControls`) and the results
+ *   (`results`) are the host's to place. "controls": only the run controls are the host's; the results stay in
+ *   `control` (Feature | Run | Help)
  * @param {(results: { title: string, show: boolean }) => void} [options.onResults]  with parts: the results' title
  *   ("Run · 2 not passed"), and show: true when a run starts and the host should bring the results into view
  */
@@ -69,6 +71,10 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		"sap/ui/core/HTML", "sap/m/Panel", "sap/m/FlexBox", "sap/m/MessageToast", "sap/m/MessageBox", "sap/m/Dialog",
 		"sap/m/ResponsivePopover", "sap/m/List", "sap/m/StandardListItem", "sap/ui/core/IconPool", "sap/ui/core/InvisibleText", "sap/m/OverflowToolbarLayoutData", "sap/m/IllustratedMessage"]);
 
+	// parts: true (or "all"): the run controls and the results are the host's; "controls": the run controls only,
+	// the results stay here (Feature | Run | Help)
+	const hostControls = Boolean(parts);
+	const hostResults = parts === true || parts === "all";
 	adoptStyles(document);
 	let delay = 350;
 	let controller = null; // the run now
@@ -102,20 +108,20 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	const runButton = new Button({ text: TEXT.run, icon: "sap-icon://media-play", type: "Emphasized", tooltip: TEXT.runHint, enabled: false, layoutData: always(), press: () => run() });
 	const runAllButton = new Button({ text: TEXT.runAll, icon: "sap-icon://media-forward", tooltip: TEXT.runAllHint, enabled: false, layoutData: always(), press: () => runAll() });
 	const runControls = [runButton, runAllButton, stopButton, speed];
-	const toolbar = parts ? null : new OverflowToolbar({ content: [...runControls, new ToolbarSpacer(), newButton, disableButton, deleteButton] });
+	const toolbar = hostControls ? null : new OverflowToolbar({ content: [...runControls, new ToolbarSpacer(), newButton, disableButton, deleteButton] });
 
 	// ---------- the sections ----------
 	const sectionItems = { feature: new SegmentedButtonItem({ key: "feature", text: TEXT.feature }),
 		results: new SegmentedButtonItem({ key: "results", text: TEXT.results }), help: new SegmentedButtonItem({ key: "help", text: TEXT.help }) };
 	const sections = new SegmentedButton({ selectedKey: "feature", tooltip: TEXT.section,
-		items: parts ? [sectionItems.feature, sectionItems.help] : Object.values(sectionItems),
+		items: hostResults ? [sectionItems.feature, sectionItems.help] : Object.values(sectionItems),
 		selectionChange: (e) => show(e.getParameter("item").getKey()) });
 	const recordButton = new Button({ text: TEXT.record, icon: "sap-icon://record", enabled: false, layoutData: always(), press: () => (rec ? stopRecording() : record()) });
 	const formatButton = new Button({ text: TEXT.format, icon: "sap-icon://indent", tooltip: TEXT.formatHint, enabled: false, layoutData: mayHide(),
 		press: () => { if (!editor.format()) MessageToast.show(TEXT.cannotFormat); } });
 	// with parts, Record goes with the run controls (the host's), and the file actions come here
-	if (parts) runControls.push(recordButton);
-	const sectionBar = new OverflowToolbar({ style: "Clear", content: parts
+	if (hostControls) runControls.push(recordButton);
+	const sectionBar = new OverflowToolbar({ style: "Clear", content: hostControls
 		? [sections, new ToolbarSpacer(), formatButton, newButton, disableButton, deleteButton]
 		: [sections, new ToolbarSpacer(), formatButton, recordButton] });
 
@@ -151,8 +157,8 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	const noRun = new IllustratedMessage({ illustrationType: "sapIllus-NoActivities", illustrationSize: "Spot", title: TEXT.noRunTitle, description: TEXT.noRun });
 	const resultsSection = new VBox({ visible: false, items: [summary, noRun, dom(resultsEl)] });
 	// with parts: the results on a page of their own, which scrolls (and follows the running step)
-	const resultsPage = parts ? new Page({ showHeader: false, enableScrolling: true, content: [resultsSection] }).addStyleClass("sbx-features sbx-results-page") : null;
-	if (parts) resultsSection.setVisible(true);
+	const resultsPage = hostResults ? new Page({ showHeader: false, enableScrolling: true, content: [resultsSection] }).addStyleClass("sbx-features sbx-results-page") : null;
+	if (hostResults) resultsSection.setVisible(true);
 
 	const referenceEl = document.createElement("div");
 	referenceEl.className = "pg-reference";
@@ -167,20 +173,20 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		visible: false, additionalContent: [new Button({ text: TEXT.newFile, icon: "sap-icon://add", type: "Emphasized", press: () => newFile() })] });
 	const tabs = new IconTabBar({ expandable: false, applyContentPadding: false, headerMode: "Inline", tabDensityMode: "Compact",
 		select: (e) => { open(e.getParameter("key")); show("feature"); },
-		content: parts ? [noFiles, sectionBar, featureSection, helpSection] : [noFiles, sectionBar, featureSection, resultsSection, helpSection] }).addStyleClass("sbx-files");
-	const page = new Page({ showHeader: false, enableScrolling: true, content: parts ? [tabs] : [toolbar, tabs] }).addStyleClass("sbx-features");
+		content: hostResults ? [noFiles, sectionBar, featureSection, helpSection] : [noFiles, sectionBar, featureSection, resultsSection, helpSection] }).addStyleClass("sbx-files");
+	const page = new Page({ showHeader: false, enableScrolling: true, content: hostControls ? [tabs] : [toolbar, tabs] }).addStyleClass("sbx-features");
 
 	let shown = "feature";
-	const resultsTitle = (title) => (parts ? onResults({ title, show: false }) : sectionItems.results.setText(title));
+	const resultsTitle = (title) => (hostResults ? onResults({ title, show: false }) : sectionItems.results.setText(title));
 	const show = (name) => {
-		if (parts && name === "results") {
+		if (hostResults && name === "results") {
 			onResults({ title: sectionItems.results.getText(), show: true });
 			return;
 		}
 		shown = name;
 		sections.setSelectedKey(name);
 		featureSection.setVisible(name === "feature");
-		if (!parts) resultsSection.setVisible(name === "results"); // with parts the results are the host's, always shown
+		if (!hostResults) resultsSection.setVisible(name === "results"); // with parts the results are the host's, always shown
 		helpSection.setVisible(name === "help");
 	};
 
@@ -199,7 +205,7 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		noFiles.setVisible(!next);
 		sectionBar.setVisible(Boolean(next));
 		if (next) show(shown);
-		else for (const c of [featureSection, helpSection, ...(parts ? [] : [resultsSection])]) c.setVisible(false);
+		else for (const c of [featureSection, helpSection, ...(hostResults ? [] : [resultsSection])]) c.setVisible(false);
 		await open(next);
 	}
 	async function open(path) {
@@ -567,9 +573,9 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 	await refresh(select);
 	return {
 		control: page,
-		/** With parts: Run, Run all, Stop, Speed and Record, for the host's toolbar. */
-		runControls: parts ? runControls : null,
-		/** With parts: the results, a page that scrolls. */
+		/** With parts (any): Run, Run all, Stop, Speed and Record, for the host's toolbar. */
+		runControls: hostControls ? runControls : null,
+		/** With parts true or "all": the results, a page that scrolls. */
 		results: resultsPage,
 		run, runAll,
 		stop: () => controller?.abort(new Error("Stopped")),
@@ -584,10 +590,8 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 			controller?.abort(new Error("Stopped"));
 			checkMenu?.destroy();
 			page.destroy();
-			if (parts) {
-				resultsPage.destroy();
-				for (const c of runControls) c.destroy();
-			}
+			resultsPage?.destroy();
+			if (hostControls) for (const c of runControls) c.destroy();
 		}
 	};
 }
