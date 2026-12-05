@@ -17,7 +17,7 @@ export const TEXT = {
 	delete: "Delete", deleteConfirm: "Delete {0}?", disable: "Disable", enable: "Enable", disabled: "disabled",
 	disableHint: "Disabled features (@skip) are skipped by Run all and by CI",
 	feature: "Feature", results: "Run", help: "Help", section: "Show",
-	noFiles: "No feature files yet. New creates one.",
+	noFiles: "No feature files yet. New creates one.", noFilesTitle: "No feature files",
 	featureLabel: "Feature file",
 	featureHint: "Every step is verb · target · location: type a keyword and pick from the suggestions (Ctrl+Space shows them), slot by slot, with the names the app shows. Marked lines are steps no sentence matches. Ctrl/⌘ + Enter runs, Shift+Alt+F formats.",
 	format: "Format", formatHint: "Indent and align the file as Cucumber does (Shift+Alt+F)", cannotFormat: "Fix the marked lines first: the file does not parse",
@@ -29,7 +29,7 @@ export const TEXT = {
 	recording: "Recording: use the app as usual. Each click and entry becomes a step; right-click (on a phone: press and hold) anything to check it.",
 	cannotName: "No step can name this element, so it was not recorded.", cannotNameHover: "No step can name this",
 	checks: "Check",
-	noRun: "No run yet. Run executes this feature file, Run all every one.",
+	noRun: "No run yet. Run executes this feature file, Run all every one.", noRunTitle: "No run yet",
 	copy: "Copy snippet", copied: "Copied", copyBlocked: "Copying is blocked in this browser",
 	untitled: "Untitled scenario", appUnderTest: "App under test"
 };
@@ -63,11 +63,11 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	parts = false, onResults = () => {} }) {
 	const [Page, OverflowToolbar, ToolbarSpacer, Button, SegmentedButton, SegmentedButtonItem, IconTabBar, IconTabFilter, VBox,
 		MessageStrip, Text, Label, Select, Item, Input, HTML, Panel, FlexBox, MessageToast, MessageBox, Dialog,
-		ResponsivePopover, List, StandardListItem, IconPool, InvisibleText, OverflowToolbarLayoutData] = await use(["sap/m/Page", "sap/m/OverflowToolbar", "sap/m/ToolbarSpacer",
+		ResponsivePopover, List, StandardListItem, IconPool, InvisibleText, OverflowToolbarLayoutData, IllustratedMessage] = await use(["sap/m/Page", "sap/m/OverflowToolbar", "sap/m/ToolbarSpacer",
 		"sap/m/Button", "sap/m/SegmentedButton", "sap/m/SegmentedButtonItem", "sap/m/IconTabBar", "sap/m/IconTabFilter", "sap/m/VBox",
 		"sap/m/MessageStrip", "sap/m/Text", "sap/m/Label", "sap/m/Select", "sap/ui/core/Item", "sap/m/Input",
 		"sap/ui/core/HTML", "sap/m/Panel", "sap/m/FlexBox", "sap/m/MessageToast", "sap/m/MessageBox", "sap/m/Dialog",
-		"sap/m/ResponsivePopover", "sap/m/List", "sap/m/StandardListItem", "sap/ui/core/IconPool", "sap/ui/core/InvisibleText", "sap/m/OverflowToolbarLayoutData"]);
+		"sap/m/ResponsivePopover", "sap/m/List", "sap/m/StandardListItem", "sap/ui/core/IconPool", "sap/ui/core/InvisibleText", "sap/m/OverflowToolbarLayoutData", "sap/m/IllustratedMessage"]);
 
 	adoptStyles(document);
 	let delay = 350;
@@ -147,8 +147,9 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	const summary = new MessageStrip({ showIcon: true, visible: false });
 	const resultsEl = document.createElement("div");
 	resultsEl.className = "sbx-results";
-	resultsEl.innerHTML = `<p class="sbx-hint">${esc(TEXT.noRun)}</p>`;
-	const resultsSection = new VBox({ visible: false, items: [summary, dom(resultsEl)] });
+	// before the first run: an illustrated empty state (Fiori), gone once a run lays out its results
+	const noRun = new IllustratedMessage({ illustrationType: "sapIllus-NoActivities", illustrationSize: "Spot", title: TEXT.noRunTitle, description: TEXT.noRun });
+	const resultsSection = new VBox({ visible: false, items: [summary, noRun, dom(resultsEl)] });
 	// with parts: the results on a page of their own, which scrolls (and follows the running step)
 	const resultsPage = parts ? new Page({ showHeader: false, enableScrolling: true, content: [resultsSection] }).addStyleClass("sbx-features sbx-results-page") : null;
 	if (parts) resultsSection.setVisible(true);
@@ -162,7 +163,8 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	});
 	const helpSection = new VBox({ visible: false, items: [hint(TEXT.stepsHint), dom(referenceEl)] });
 
-	const noFiles = new MessageStrip({ text: TEXT.noFiles, type: "Information", showIcon: true, visible: false });
+	const noFiles = new IllustratedMessage({ illustrationType: "sapIllus-NoEntries", illustrationSize: "Spot", title: TEXT.noFilesTitle, description: TEXT.noFiles,
+		visible: false, additionalContent: [new Button({ text: TEXT.newFile, icon: "sap-icon://add", type: "Emphasized", press: () => newFile() })] });
 	const tabs = new IconTabBar({ expandable: false, applyContentPadding: false, headerMode: "Inline", tabDensityMode: "Compact",
 		select: (e) => { open(e.getParameter("key")); show("feature"); },
 		content: parts ? [noFiles, sectionBar, featureSection, helpSection] : [noFiles, sectionBar, featureSection, resultsSection, helpSection] }).addStyleClass("sbx-files");
@@ -376,11 +378,14 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 	function lay(scenarios) {
 		const rows = new Map();
 		const several = new Set(scenarios.map((s) => s.uri)).size > 1;
+		noRun.setVisible(false);
 		resultsEl.replaceChildren(...scenarios.map((s) => {
 			const group = document.createElement("section");
 			group.className = "sbx-group";
 			const head = document.createElement("h4");
-			head.textContent = `${(s.name || TEXT.untitled) + (s.example ? ` (${Object.values(s.example.values).join(", ")})` : "")} · ${several ? `${fileName(s.uri)} ` : ""}line ${s.example?.line ?? s.line ?? "?"}`;
+			const line = s.example?.line ?? s.line; // a host's runner may not know it
+			const where = [several && fileName(s.uri), line && `line ${line}`].filter(Boolean).join(" ");
+			head.textContent = `${(s.name || TEXT.untitled) + (s.example ? ` (${Object.values(s.example.values).join(", ")})` : "")}${where ? ` · ${where}` : ""}`;
 			const list = document.createElement("ul");
 			list.setAttribute("aria-label", head.textContent);
 			for (const [i, step] of s.steps.entries()) {
@@ -466,6 +471,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 	/** A host's runner: results come at the end. */
 	async function executeElsewhere(features, { tags, signal }) {
 		const started = Date.now();
+		noRun.setVisible(false);
 		resultsEl.innerHTML = `<p class="sbx-hint">…</p>`;
 		show("results");
 		const result = await runner({ features, tags, signal });
