@@ -290,7 +290,9 @@ test("recording goes on when the app loads a new page", async ({ page }) => {
 	await expect(sandbox.getByText(/Recording: use the app/)).toBeVisible();
 	const app = page.frameLocator(".sandbox iframe");
 	// a new document in the app's frame, as a link or another app would load
-	await page.frames()[1].evaluate(() => { setTimeout(() => location.reload(), 0); }); // not inside the evaluation (WebKit ends it with the page)
+	await page.frames()[1].waitForLoadState();
+	// a navigation that ends the evaluation (WebKit) is the new document this wants
+	await page.frames()[1].evaluate(() => { setTimeout(() => location.reload(), 0); }).catch(() => {});
 	await expect(app.getByRole("button", { name: "Add" })).toBeVisible({ timeout: 30_000 });
 	await app.getByRole("button", { name: "Add" }).click();
 	await expect(app.getByRole("dialog")).toBeVisible(); // held, named and done by the recorder
