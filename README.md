@@ -38,6 +38,11 @@ ui5-playwright-gherkin's `#expect` is Playwright's, and the bundle swaps in the 
   file without it, *Run* the one shown. *Record* adds a scenario to the file shown.
 - **The parts**, for a page with a layout of its own: `createFeatures`, `createViewer`,
   `browserStore` (any store with `list/read/write/remove` works, a Git host's for instance), `runFiles`.
+  `createFeatures({ parts: true, onResults })` splits the feature files further: `control` holds the
+  files and the editor (Feature | Help, Format, New, Disable, Delete), `runControls` are Run, Run all,
+  Stop, Speed and Record for a toolbar of yours, and `results` is the results' page; `onResults({ title })`
+  gives the results' title as runs go ("Run · 2 not passed"). Abnamo's workbench puts the editor in one
+  column and the run with the app in the next.
 
 - **The app** must be served from the same origin as the page: the steps reach into its frame.
 - **Styles** come with `mount()` (adopted style sheets, no `<style>` element or file to link), and

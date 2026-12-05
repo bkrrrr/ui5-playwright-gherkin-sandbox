@@ -54,8 +54,13 @@ const fileName = (path) => path.split("/").pop();
  * @param {(path: string) => void} [options.onSaved]
  * @param {(activity: { kind: "run" | "record", active: boolean }) => void} [options.onActivity]  a phone layout shows the app meanwhile
  * @param {string} [options.select]  the file to show first
+ * @param {boolean} [options.parts]  for a host that lays the parts out itself: `control` then holds the files and the
+ *   editor only (Feature | Help), and the run controls (`runControls`) and the results (`results`) are the host's to place
+ * @param {(results: { title: string, show: boolean }) => void} [options.onResults]  with parts: the results' title
+ *   ("Run · 2 not passed"), and show: true when a run starts and the host should bring the results into view
  */
-export async function createFeatures({ store, viewer, appUrl, sites = {}, macros = () => null, runner, recorder, onSaved = () => {}, onActivity = () => {}, select }) {
+export async function createFeatures({ store, viewer, appUrl, sites = {}, macros = () => null, runner, recorder, onSaved = () => {}, onActivity = () => {}, select,
+	parts = false, onResults = () => {} }) {
 	const [Page, OverflowToolbar, ToolbarSpacer, Button, SegmentedButton, SegmentedButtonItem, IconTabBar, IconTabFilter, VBox,
 		MessageStrip, Text, Label, Select, Item, Input, HTML, Panel, FlexBox, MessageToast, MessageBox, Dialog,
 		ResponsivePopover, List, StandardListItem, IconPool, InvisibleText, OverflowToolbarLayoutData] = await use(["sap/m/Page", "sap/m/OverflowToolbar", "sap/m/ToolbarSpacer",
@@ -96,17 +101,23 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	const stopButton = new Button({ icon: "sap-icon://stop", tooltip: TEXT.stop, enabled: false, layoutData: always(), press: () => controller?.abort(new Error("Stopped")) });
 	const runButton = new Button({ text: TEXT.run, icon: "sap-icon://media-play", type: "Emphasized", tooltip: TEXT.runHint, enabled: false, layoutData: always(), press: () => run() });
 	const runAllButton = new Button({ text: TEXT.runAll, icon: "sap-icon://media-forward", tooltip: TEXT.runAllHint, enabled: false, layoutData: always(), press: () => runAll() });
-	const toolbar = new OverflowToolbar({ content: [runButton, runAllButton, stopButton, speed, new ToolbarSpacer(), newButton, disableButton, deleteButton] });
+	const runControls = [runButton, runAllButton, stopButton, speed];
+	const toolbar = parts ? null : new OverflowToolbar({ content: [...runControls, new ToolbarSpacer(), newButton, disableButton, deleteButton] });
 
 	// ---------- the sections ----------
 	const sectionItems = { feature: new SegmentedButtonItem({ key: "feature", text: TEXT.feature }),
 		results: new SegmentedButtonItem({ key: "results", text: TEXT.results }), help: new SegmentedButtonItem({ key: "help", text: TEXT.help }) };
-	const sections = new SegmentedButton({ selectedKey: "feature", tooltip: TEXT.section, items: Object.values(sectionItems),
+	const sections = new SegmentedButton({ selectedKey: "feature", tooltip: TEXT.section,
+		items: parts ? [sectionItems.feature, sectionItems.help] : Object.values(sectionItems),
 		selectionChange: (e) => show(e.getParameter("item").getKey()) });
 	const recordButton = new Button({ text: TEXT.record, icon: "sap-icon://record", enabled: false, layoutData: always(), press: () => (rec ? stopRecording() : record()) });
 	const formatButton = new Button({ text: TEXT.format, icon: "sap-icon://indent", tooltip: TEXT.formatHint, enabled: false, layoutData: mayHide(),
 		press: () => { if (!editor.format()) MessageToast.show(TEXT.cannotFormat); } });
-	const sectionBar = new OverflowToolbar({ style: "Clear", content: [sections, new ToolbarSpacer(), formatButton, recordButton] });
+	// with parts, Record goes with the run controls (the host's), and the file actions come here
+	if (parts) runControls.push(recordButton);
+	const sectionBar = new OverflowToolbar({ style: "Clear", content: parts
+		? [sections, new ToolbarSpacer(), formatButton, newButton, disableButton, deleteButton]
+		: [sections, new ToolbarSpacer(), formatButton, recordButton] });
 
 	const parseErrors = new MessageStrip({ type: "Error", showIcon: true, visible: false });
 	const editor = await createEditor({
@@ -138,6 +149,9 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	resultsEl.className = "sbx-results";
 	resultsEl.innerHTML = `<p class="sbx-hint">${esc(TEXT.noRun)}</p>`;
 	const resultsSection = new VBox({ visible: false, items: [summary, dom(resultsEl)] });
+	// with parts: the results on a page of their own, which scrolls (and follows the running step)
+	const resultsPage = parts ? new Page({ showHeader: false, enableScrolling: true, content: [resultsSection] }).addStyleClass("sbx-features sbx-results-page") : null;
+	if (parts) resultsSection.setVisible(true);
 
 	const referenceEl = document.createElement("div");
 	referenceEl.className = "pg-reference";
@@ -151,15 +165,20 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	const noFiles = new MessageStrip({ text: TEXT.noFiles, type: "Information", showIcon: true, visible: false });
 	const tabs = new IconTabBar({ expandable: false, applyContentPadding: false, headerMode: "Inline", tabDensityMode: "Compact",
 		select: (e) => { open(e.getParameter("key")); show("feature"); },
-		content: [noFiles, sectionBar, featureSection, resultsSection, helpSection] }).addStyleClass("sbx-files");
-	const page = new Page({ showHeader: false, enableScrolling: true, content: [toolbar, tabs] }).addStyleClass("sbx-features");
+		content: parts ? [noFiles, sectionBar, featureSection, helpSection] : [noFiles, sectionBar, featureSection, resultsSection, helpSection] }).addStyleClass("sbx-files");
+	const page = new Page({ showHeader: false, enableScrolling: true, content: parts ? [tabs] : [toolbar, tabs] }).addStyleClass("sbx-features");
 
 	let shown = "feature";
+	const resultsTitle = (title) => (parts ? onResults({ title, show: false }) : sectionItems.results.setText(title));
 	const show = (name) => {
+		if (parts && name === "results") {
+			onResults({ title: sectionItems.results.getText(), show: true });
+			return;
+		}
 		shown = name;
 		sections.setSelectedKey(name);
 		featureSection.setVisible(name === "feature");
-		resultsSection.setVisible(name === "results");
+		if (!parts) resultsSection.setVisible(name === "results"); // with parts the results are the host's, always shown
 		helpSection.setVisible(name === "help");
 	};
 
@@ -178,7 +197,7 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		noFiles.setVisible(!next);
 		sectionBar.setVisible(Boolean(next));
 		if (next) show(shown);
-		else for (const c of [featureSection, resultsSection, helpSection]) c.setVisible(false);
+		else for (const c of [featureSection, helpSection, ...(parts ? [] : [resultsSection])]) c.setVisible(false);
 		await open(next);
 	}
 	async function open(path) {
@@ -340,7 +359,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 	let followed = null; // the row followed last: again once the summary has pushed it down
 	const follow = (li) => {
 		followed = li;
-		const column = page.getDomRef("cont");
+		const column = (resultsPage ?? page).getDomRef("cont");
 		if (!column || !li?.isConnected || !li.getClientRects().length) return; // not laid out (yet)
 		const row = li.getBoundingClientRect();
 		const box = column.getBoundingClientRect();
@@ -387,6 +406,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 			.setText(`${parts.join(" · ")}${steps != null ? ` · ${plural(steps, "step")}` : ""}${seconds != null ? ` in ${seconds.toFixed(1)} s` : ""}${stopped ? " (stopped)" : ""}`)
 			.setVisible(true);
 		sectionItems.results.setText(bad ? `${TEXT.results} · ${bad} not passed` : `${TEXT.results} ✓`);
+		resultsTitle(sectionItems.results.getText());
 		// the summary above the rows pushes them down once it is drawn: follow the last one again then
 		requestAnimationFrame(() => requestAnimationFrame(() => follow(followed)));
 	}
@@ -406,6 +426,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 		parseErrors.setVisible(false);
 		summary.setVisible(false);
 		sectionItems.results.setText(TEXT.results);
+		resultsTitle(TEXT.results);
 		try {
 			if (runner) return await executeElsewhere(features, { tags, signal });
 			let rows = new Map();
@@ -540,6 +561,10 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 	await refresh(select);
 	return {
 		control: page,
+		/** With parts: Run, Run all, Stop, Speed and Record, for the host's toolbar. */
+		runControls: parts ? runControls : null,
+		/** With parts: the results, a page that scrolls. */
+		results: resultsPage,
 		run, runAll,
 		stop: () => controller?.abort(new Error("Stopped")),
 		record, stopRecording,
@@ -553,6 +578,10 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 			controller?.abort(new Error("Stopped"));
 			checkMenu?.destroy();
 			page.destroy();
+			if (parts) {
+				resultsPage.destroy();
+				for (const c of runControls) c.destroy();
+			}
 		}
 	};
 }
