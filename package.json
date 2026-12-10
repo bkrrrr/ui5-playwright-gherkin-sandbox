@@ -1,6 +1,6 @@
 {
   "name": "ui5-playwright-gherkin-sandbox",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Try ui5-playwright-gherkin in the browser: feature files with an editor, a step builder, a recorder and live results (OpenUI5), running the steps against a UI5 app",
   "homepage": "https://bkrrrr.github.io/ui5-playwright-gherkin-sandbox/",
   "repository": {
@@ -43,8 +43,8 @@
   "license": "PolyForm-Noncommercial-1.0.0",
   "dependencies": {
     "@cucumber/gherkin-utils": "^11.0.0",
-    "sandbox-playwright-gherkin": "^0.1.1",
-    "ui5-playwright-gherkin": "^0.3.3"
+    "sandbox-playwright-gherkin": "^0.1.2",
+    "ui5-playwright-gherkin": "^0.3.4"
   },
   "peerDependencies": {
     "@ui5/cli": ">=4"
