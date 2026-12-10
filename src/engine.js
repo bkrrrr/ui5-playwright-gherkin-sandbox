@@ -192,14 +192,17 @@ export function formatFeature(source) {
  * @param {() => number} [options.delay]  ms between actions (to watch the run)
  * @param {(action: object) => void} [options.onAction]  where a step acts (the highlight box)
  * @param {(url: string) => void} [options.onNavigate]
+ * @param {string} [options.animationMode]  UI5's animation mode for the sites opened (default "none")
  * @returns the execution of sandbox-playwright-gherkin's runFeatures (on(...), result)
  */
-export function runFiles(features, { frame, appUrl, sites = {}, tags, macros, signal, delay, onAction, onNavigate }) {
+export function runFiles(features, {
+	frame, appUrl, sites = {}, tags, macros, signal, delay, onAction, onNavigate, animationMode = ANIMATION_MODE
+}) {
 	return runFeatures(features, {
 		registry: registryFor(macros),
 		signal,
 		...(tags && { filter: { tags } }),
-		createWorld: () => world(newPage({ frame, appUrl, signal, delay, onAction, onNavigate }), sites),
+		createWorld: () => world(newPage({ frame, appUrl, signal, delay, onAction, onNavigate }), sites, animationMode),
 		snippet: (info) => formatSnippet(info, { world: "{ page }", body: SNIPPET_BODY })
 	});
 }
@@ -209,7 +212,13 @@ export function newPage({ frame, appUrl, signal, delay = () => 0, onAction, onNa
 	return createPage({ frame, baseURL: appUrl, timeout: 10_000, signal, delay, onAction, onNavigate });
 }
 
+/**
+ * UI5's animation mode for the sites a run opens: "none", as ui5-playwright-gherkin recommends for
+ * tests. Dialogs, lists and toasts appear and go at once, so no step waits for a fade.
+ */
+export const ANIMATION_MODE = "none";
+
 /** A scenario's world: the driver's page and a Ui5Page on it, as the ui5 fixture is in Playwright. */
-export function world(page, sites = {}) {
-	return { page, ui5: new Ui5Page(page, { sites, deviceSizes: DEVICE_SIZES }) };
+export function world(page, sites = {}, animationMode = ANIMATION_MODE) {
+	return { page, ui5: new Ui5Page(page, { sites, deviceSizes: DEVICE_SIZES, animationMode }) };
 }

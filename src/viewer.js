@@ -8,7 +8,7 @@
 // The frame fills the place. A step that sets a size ("Given I use a phone": the driver sets the
 // frame's width and height) or a viewport given here renders the app at that size, scaled to fit.
 
-import { esc } from "./engine.js";
+import { ANIMATION_MODE, esc } from "./engine.js";
 import { adoptStyles } from "./styles.js";
 import { use } from "./ui5.js";
 
@@ -122,7 +122,12 @@ export async function createViewer({ appUrl, stage = document.body, viewport, te
 		frame.contentWindow?.addEventListener("scroll", hideBox, { passive: true });
 		try { addr.textContent = new URL(frame.contentWindow.location.href).pathname; } catch { /* another origin */ }
 	});
-	frame.src = appUrl;
+	// the app as a run opens it: without UI5's animations (a recording sees what a run will)
+	const start = new URL(appUrl, document.baseURI);
+	if (!start.searchParams.has("sap-ui-animation-mode")) {
+		start.searchParams.set("sap-ui-animation-mode", ANIMATION_MODE);
+	}
+	frame.src = start.href;
 
 	return {
 		control,
