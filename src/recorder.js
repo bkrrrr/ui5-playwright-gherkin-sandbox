@@ -5,7 +5,7 @@
 // the runs use, so the recording replays. Typing stays native; a changed field becomes a write
 // step before the next click, key or check. Right-click (on a phone: press and hold) offers checks.
 
-import { countCheck, describe as describeElement, toSteps } from "ui5-playwright-gherkin/record";
+import { countCheck, describe as describeElement, toSteps, watchFrameData } from "ui5-playwright-gherkin/record";
 import { newPage, world } from "./engine.js";
 
 const TARGET = "data-ui5g-target";
@@ -26,10 +26,13 @@ const HOVERABLE = "button, a[href], input, textarea, [role=button], [role=link],
  * @param {(steps: string[], x: number, y: number) => Promise<string | null>} options.offerChecks  the check the user picked
  * @param {(busy: boolean) => void} [options.onBusy]
  * @param {{ cannotName: string, cannotNameHover: string }} options.text
+ * @param {boolean} [options.data]  also record the OData data the app reads (for a mock server): stop() returns it
  */
-export async function startRecording({ viewer, appUrl, sites, before, scenarioName, site, onText, toast, offerChecks, onBusy = () => {}, text }) {
+export async function startRecording({ viewer, appUrl, sites, before, scenarioName, site, onText, toast, offerChecks, onBusy = () => {}, text,
+	data = false }) {
 	const { frame } = viewer;
 	const page = newPage({ frame, appUrl });
+	const watching = data ? watchFrameData(frame) : null; // before the app loads: its manifest and $metadata
 	await page.goto(appUrl); // a fresh start, like a scenario's first step
 	const rec = { page, ui5: world(page, sites).ui5, doc: frame.contentDocument, interactions: [], queue: Promise.resolve(),
 		values: new Map(), typed: new Set(), appTouched: 0, busy: false, checksOpen: false };
@@ -317,7 +320,10 @@ export async function startRecording({ viewer, appUrl, sites, before, scenarioNa
 	render();
 
 	return {
-		/** Stops recording: what is still being named or typed is added first. */
+		/**
+		 * Stops recording: what is still being named or typed is added first.
+		 * @returns {Promise<{ data: { services: object[] } | null }>}  the data the app read (option `data`)
+		 */
 		async stop() {
 			await rec.queue;
 			await flushTyping().catch(() => {}); // a field still being typed into
@@ -325,6 +331,7 @@ export async function startRecording({ viewer, appUrl, sites, before, scenarioNa
 			off();
 			frame.removeEventListener("load", onLoad);
 			viewer.hideBox();
+			return { data: watching?.stop() ?? null };
 		}
 	};
 }

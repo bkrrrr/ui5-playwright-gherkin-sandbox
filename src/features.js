@@ -48,8 +48,13 @@ const fileName = (path) => path.split("/").pop();
  * @param {() => string | null} [options.macros]  the repo's steps/macros.feature
  * @param {(job: { features: { uri: string, source: string }[], tags?: string, signal: AbortSignal }) => Promise<object>} [options.runner]
  *   a host's runner instead of the sandbox's: resolves with { scenarios: [{ name, uri, steps: [{ keyword, text, status, error? }] }], errors? }
- * @param {{ start(site: string): Promise<void>, poll(): Promise<{ steps: string[], problems?: string[] }>, stop(): Promise<{ steps: string[] }> }} [options.recorder]
+ * @param {{ start(site: string): Promise<void>, poll(): Promise<{ steps: string[], problems?: string[] }>, stop(): Promise<{ steps: string[], data?: object }> }} [options.recorder]
  *   a host's recorder instead of the sandbox's
+ * @param {() => boolean} [options.recordData]  whether a recording also records the OData data the app reads (for a mock server)
+ * @param {(data: { services: object[] }, scenario: { path: string, name: string }) => void | ((text: string) => string)
+ *   | Promise<void | ((text: string) => string)>} [options.onRecordedData]
+ *   the data of a recording that ended, for the host to keep (where, how: its business). It may return a
+ *   function that rewrites the feature's text (stand-ins for personal data the steps typed): saved with it
  * @param {(path: string) => void} [options.onSaved]
  * @param {(activity: { kind: "run" | "record", active: boolean }) => void} [options.onActivity]  a phone layout shows the app meanwhile
  * @param {string} [options.select]  the file to show first
@@ -64,7 +69,8 @@ const fileName = (path) => path.split("/").pop();
  * @param {(results: { title: string, show: boolean }) => void} [options.onResults]  with parts: the results' title
  *   ("Run · 2 not passed"), and show: true when a run starts and the host should bring the results into view
  */
-export async function createFeatures({ store, viewer, appUrl, sites = {}, macros = () => null, runner, recorder, onSaved = () => {}, onActivity = () => {}, select,
+export async function createFeatures({ store, viewer, appUrl, sites = {}, macros = () => null, runner, recorder, recordData = () => false,
+	onRecordedData = () => {}, onSaved = () => {}, onActivity = () => {}, select,
 	parts = false, onResults = () => {}, onFiles = () => {}, onFeature = () => {} }) {
 	const [Page, OverflowToolbar, ToolbarSpacer, Button, SegmentedButton, SegmentedButtonItem, IconTabBar, IconTabFilter, VBox,
 		MessageStrip, Text, Label, Select, Item, Input, HTML, Panel, FlexBox, MessageToast, MessageBox, Dialog,
@@ -557,17 +563,36 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 		viewer.note(TEXT.recording);
 		onActivity({ kind: "record", active: true });
 		try {
+			const scenario = { path: current, name: scenarioName };
+			const keepData = async (data) => {
+				if (!data?.services?.length) return;
+				try {
+					const rewrite = await onRecordedData(data, scenario);
+					if (typeof rewrite === "function") setText(rewrite(editor.value()));
+				} catch (error) {
+					MessageToast.show(String(error?.message ?? error));
+				}
+			};
 			if (recorder) {
-				await recorder.start(site);
+				await recorder.start(site, { data: recordData() });
 				const write = (steps) => setText(`${before}\n  Scenario: ${scenarioName}\n${steps.map((s) => `    ${s}`).join("\n")}\n`);
 				const timer = setInterval(async () => { const now = await recorder.poll().catch(() => null); if (now) write(now.steps); }, 1000);
-				rec = { stop: async () => { clearInterval(timer); write((await recorder.stop()).steps); } };
+				rec = { stop: async () => {
+					clearInterval(timer);
+					const done = await recorder.stop();
+					write(done.steps);
+					await keepData(done.data);
+				} };
 			} else {
-				rec = await startRecording({
+				const inPage = await startRecording({
 					viewer, appUrl, sites, before, scenarioName, site, onText: setText, offerChecks,
 					toast: (message) => MessageToast.show(message), onBusy: (on) => viewer.busy(on),
-					text: { cannotName: TEXT.cannotName, cannotNameHover: TEXT.cannotNameHover }
+					text: { cannotName: TEXT.cannotName, cannotNameHover: TEXT.cannotNameHover }, data: recordData()
 				});
+				rec = { stop: async () => {
+					const { data } = await inPage.stop();
+					await keepData(data);
+				} };
 			}
 		} catch (error) {
 			rec = null;
