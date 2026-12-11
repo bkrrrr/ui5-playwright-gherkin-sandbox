@@ -1,10 +1,9 @@
 // The feature files of a store, in OpenUI5: a tab per file; New, Disable/Enable, Delete; Run (this
-// file) and Run all (all but the disabled ones); Feature | Run | Help: the editor with the step
-// builder and Record, the results, the step reference. Runs and recordings drive the app in the
+// file) and Run all (all but the disabled ones); Feature | Run | Help: the editor and Record, the results, the step reference. Runs and recordings drive the app in the
 // viewer (viewer.js) with the sandbox's own runner, or a host's (`runner`, `recorder`: Abnamo runs
 // them in its container's browser).
 
-import { BAD, BUILDER_VERBS, AREAS, KINDS, STATES, esc, insertStep, isDisabled, plural, referenceHtml, runFiles, sentence, setDisabled, stepHtml } from "./engine.js";
+import { BAD, esc, insertStep, isDisabled, plural, referenceHtml, runFiles, setDisabled, stepHtml } from "./engine.js";
 import { createEditor } from "./editor.js";
 import { startRecording } from "./recorder.js";
 import { adoptStyles } from "./styles.js";
@@ -21,9 +20,6 @@ export const TEXT = {
 	featureLabel: "Feature file",
 	featureHint: "Every step is verb · target · location: type a keyword and pick from the suggestions (Ctrl+Space shows them), slot by slot, with the names the app shows. Marked lines are steps no sentence matches. Ctrl/⌘ + Enter runs. The file is formatted as Cucumber does when you pause or leave it.",
 	stepsHint: "ui5-playwright-gherkin's sentences: every verb works with every target and location. Click an example to add it at the cursor.",
-	builder: "Add a step", builderVerb: "Do", builderValue: "Value", builderKind: "Control", builderText: "Text or label",
-	builderWhere: "Where", builderRow: "Row with text", builderAdd: "Add step", anyKind: "anything with this text",
-	anywhere: "anywhere", inRow: "in the row …", needText: "Enter the text or label of the control.", needValue: "Enter a value.",
 	record: "Record", stopRecording: "Stop recording", recorded: "Recorded", recordingFeature: "My recording",
 	recording: "Recording: use the app as usual. Each click and entry becomes a step; right-click (on a phone: press and hold) anything to check it.",
 	cannotName: "No step can name this element, so it was not recorded.", cannotNameHover: "No step can name this",
@@ -73,11 +69,11 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	onRecordedData = () => {}, onSaved = () => {}, onActivity = () => {}, select,
 	parts = false, onResults = () => {}, onFiles = () => {}, onFeature = () => {} }) {
 	const [Page, OverflowToolbar, ToolbarSpacer, Button, SegmentedButton, SegmentedButtonItem, IconTabBar, IconTabFilter, VBox,
-		MessageStrip, Text, Label, Select, Item, Input, HTML, Panel, FlexBox, MessageToast, MessageBox, Dialog,
+		MessageStrip, Text, Label, Select, Item, Input, HTML, MessageToast, MessageBox, Dialog,
 		ResponsivePopover, List, StandardListItem, IconPool, InvisibleText, OverflowToolbarLayoutData, IllustratedMessage] = await use(["sap/m/Page", "sap/m/OverflowToolbar", "sap/m/ToolbarSpacer",
 		"sap/m/Button", "sap/m/SegmentedButton", "sap/m/SegmentedButtonItem", "sap/m/IconTabBar", "sap/m/IconTabFilter", "sap/m/VBox",
 		"sap/m/MessageStrip", "sap/m/Text", "sap/m/Label", "sap/m/Select", "sap/ui/core/Item", "sap/m/Input",
-		"sap/ui/core/HTML", "sap/m/Panel", "sap/m/FlexBox", "sap/m/MessageToast", "sap/m/MessageBox", "sap/m/Dialog",
+		"sap/ui/core/HTML", "sap/m/MessageToast", "sap/m/MessageBox", "sap/m/Dialog",
 		"sap/m/ResponsivePopover", "sap/m/List", "sap/m/StandardListItem", "sap/ui/core/IconPool", "sap/ui/core/InvisibleText", "sap/m/OverflowToolbarLayoutData", "sap/m/IllustratedMessage"]);
 
 	// parts: true (or "all"): the run controls and the results are the host's; "controls": the run controls only,
@@ -144,23 +140,7 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	});
 	const hint = (text) => new Text({ text }).addStyleClass("sbx-hint");
 
-	// the step builder
-	const verb = new Select({ width: "100%", items: BUILDER_VERBS.map((v, i) => new Item({ key: String(i), text: v.label })), change: () => update() });
-	const value = new Input({ width: "100%", showSuggestion: true, liveChange: () => update(), suggest: () => suggestFor(value, STATES) });
-	const kind = new Select({ width: "100%", selectedKey: "button", items: [new Item({ key: "", text: TEXT.anyKind }), ...KINDS.map((k) => new Item({ key: k, text: k }))], change: () => update() });
-	const target = new Input({ width: "100%", showSuggestion: true, startSuggestion: 0, liveChange: () => update(), suggest: () => suggestFor(target, appNames(kind.getSelectedKey())) }).addStyleClass("pg-text");
-	const where = new Select({ width: "100%", items: [new Item({ key: "", text: TEXT.anywhere }), ...AREAS.map((a) => new Item({ key: `area:${a}`, text: `at the "${a}"` })), new Item({ key: "row", text: TEXT.inRow })], change: () => update() });
-	const row = new Input({ width: "100%", showSuggestion: true, startSuggestion: 0, liveChange: () => update(), suggest: () => suggestFor(row, appNames("row")) });
-	const field = (label, control) => new VBox({ items: [new Label({ text: label, labelFor: control, showColon: true }), control] }).addStyleClass("pg-field");
-	const valueField = field(TEXT.builderValue, value);
-	const rowField = field(TEXT.builderRow, row);
-	const preview = new Text({ text: "" }).addStyleClass("pg-preview");
-	const addButton = new Button({ text: TEXT.builderAdd, icon: "sap-icon://add", press: () => { const { line } = built(); if (line) insert(line); } });
-	const builder = new Panel({ headerText: TEXT.builder, content: [
-		new FlexBox({ wrap: "Wrap", items: [field(TEXT.builderVerb, verb), valueField, field(TEXT.builderKind, kind), field(TEXT.builderText, target), field(TEXT.builderWhere, where), rowField] }).addStyleClass("pg-builder"),
-		new FlexBox({ alignItems: "Center", items: [preview, addButton] }).addStyleClass("pg-out")
-	] }).addStyleClass("sbx-builder");
-	const featureSection = new VBox({ items: [parseErrors, editor.control, hint(TEXT.featureHint), builder] }).addStyleClass("sbx-feature");
+	const featureSection = new VBox({ items: [parseErrors, editor.control, hint(TEXT.featureHint)] }).addStyleClass("sbx-feature");
 
 	const summary = new MessageStrip({ showIcon: true, visible: false });
 	const resultsEl = document.createElement("div");
@@ -326,22 +306,12 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		if (current) setText(setDisabled(editor.value(), !isDisabled(editor.value())));
 	}
 
-	// ---------- adding steps: the builder and the examples in the reference ----------
+	// ---------- adding steps: the examples in the reference ----------
 	function insert(line) {
 		const next = insertStep(editor.value(), editor.caret(), line);
 		setText(next.value);
 		show("feature");
 		setTimeout(() => editor.focus(next.caret), 0);
-	}
-	const built = () => sentence({ verb: Number(verb.getSelectedKey() || 0), kind: kind.getSelectedKey(), text: target.getValue(),
-		where: where.getSelectedKey(), row: row.getValue(), value: value.getValue() });
-	function update() {
-		const chosen = BUILDER_VERBS[Number(verb.getSelectedKey() || 0)];
-		valueField.setVisible(Boolean(chosen.value));
-		rowField.setVisible(where.getSelectedKey() === "row");
-		const { line, problem } = built();
-		preview.setText(line ?? (problem === "value" ? TEXT.needValue : TEXT.needText)).toggleStyleClass("pg-problem", !line);
-		addButton.setEnabled(Boolean(line));
 	}
 	// What the app shows now, as suggestions: names of buttons, fields, rows, titles
 	function appNames(which) {
@@ -360,13 +330,6 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		const names = (by[which] ?? (() => [...by.button(), ...fields(), ...by.title(), ...rows()]))();
 		return [...new Set(names.filter((n) => n && n.length < 60))].slice(0, 40);
 	}
-	function suggestFor(input, values) {
-		const chosen = BUILDER_VERBS[Number(verb.getSelectedKey() || 0)];
-		if (input === value && chosen.value !== "state") values = [];
-		input.destroySuggestionItems();
-		for (const v of values) input.addSuggestionItem(new Item({ text: v }));
-	}
-	update();
 
 	// ---------- results ----------
 	const glyph = (name) => IconPool.getIconInfo(name) ?? { content: "", fontFamily: "SAP-icons" };

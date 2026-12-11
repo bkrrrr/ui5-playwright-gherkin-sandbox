@@ -31,39 +31,13 @@ export const stepHtml = (step) => `<b>${esc(step.keyword.trim())}</b> ${step.tex
 	.map((part, i) => (i % 2 ? `<em>${esc(part)}</em>` : esc(part))).join("")}`;
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-// The builder's verbs: ui5-playwright-gherkin's pattern "verb · target · location".
-export const BUILDER_VERBS = [
-	{ label: "press", make: (t, l) => `When I press ${t}${l}` },
-	{ label: "write … into", value: true, make: (t, l, v) => `When I write "${v}" into ${t}${l}` },
-	{ label: "select … in", value: true, make: (t, l, v) => `When I select "${v}" in ${t}${l}` },
-	{ label: "hover over", make: (t, l) => `When I hover over ${t}${l}` },
-	{ label: "should see", allowsAny: true, make: (t, l) => `Then I should see ${t}${l}` },
-	{ label: "should not see", allowsAny: true, make: (t, l) => `Then I should not see ${t}${l}` },
-	{ label: "expect that … is (state)", value: "state", make: (t, l, v) => `Then I expect that ${t}${l} is "${v}"` },
-	{ label: "the value of … is", value: true, make: (t, l, v) => `Then the value of ${t}${l} is "${v}"` }
-];
-// Kinds (<kind>: button, row ...), the common ones first; steps.json before 0.3.0 called them "words"
+// For the editor's suggestions (assist.js): kinds (<kind>: button, row ...), the common ones first (steps.json
+// before 0.3.0 called them "words"), areas, states
 const CATALOG_KINDS = catalog.kinds ?? catalog.words;
 const COMMON = ["button", "row", "input", "select", "text", "title", "tab", "link", "checkbox", "dialog", "searchfield"];
 export const KINDS = [...COMMON, ...Object.keys(CATALOG_KINDS).filter((w) => !COMMON.includes(w)).sort()];
 export const AREAS = catalog.areas;
 export const STATES = catalog.states.filter((s) => !s.startsWith("<"));
-
-/**
- * A step sentence from the builder's choices, or the problem that keeps it from being one.
- * @returns {{ line?: string, problem?: "text" | "value" }}
- */
-export function sentence({ verb: verbIndex = 0, kind = "", text = "", where = "", row = "", value = "" }) {
-	const verb = BUILDER_VERBS[verbIndex];
-	text = text.trim();
-	let target;
-	if (!text && verb.allowsAny && kind) target = `${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind}`;
-	else if (!text) return { problem: "text" };
-	else target = kind ? `the ${kind} "${text}"` : `"${text}"`;
-	const location = where.startsWith("area:") ? ` at the "${where.slice(5)}"` : where === "row" && row.trim() ? ` in the row "${row.trim()}"` : "";
-	if (verb.value && !value.trim()) return { problem: "value" };
-	return { line: verb.make(target, location, value.trim()) };
-}
 
 /** The step reference, from ui5-playwright-gherkin's catalog, as HTML. Examples are buttons (data-example). */
 export function referenceHtml() {

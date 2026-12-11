@@ -1,7 +1,7 @@
 # ui5-playwright-gherkin-sandbox
 
 Try [ui5-playwright-gherkin](https://github.com/bkrrrr/ui5-playwright-gherkin) in the browser: feature
-files in tabs (new, disable, delete), an editor, a step builder, a recorder, a step reference and live
+files in tabs (new, disable, delete), an editor, a recorder, a step reference and live
 results, running the steps against an OpenUI5 app in a frame. No Node, no browser driver, nothing sent anywhere.
 
 **[Live demo](https://bkrrrr.github.io/ui5-playwright-gherkin-sandbox/)**
