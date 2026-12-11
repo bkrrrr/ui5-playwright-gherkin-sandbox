@@ -100,12 +100,6 @@ export const css = `
 .sbx-copy { border: 0; padding: .25rem .5rem; border-radius: .375rem; cursor: pointer; font: .8125rem ${font}; color: ${accentText}; background: ${tint}; }
 
 /* the step builder and the step reference */
-.sbx-builder { margin-top: .75rem; }
-.pg-builder { gap: .5rem .75rem; }
-.pg-field { flex: 1 1 11rem; min-width: 0; }
-.pg-out { gap: .5rem; margin-top: .75rem; }
-.pg-preview { flex: 1; min-width: 12rem; font-family: ${mono}; font-size: .8125rem; padding: .375rem .5rem; border-radius: .375rem; background: ${tint}; }
-.pg-preview.pg-problem { background: none; color: ${muted}; font-family: ${font}; }
 .pg-reference { font: .875rem/1.45 ${font}; color: var(--sapTextColor, #1d2d3e); }
 .pg-reference h3 { margin: 1rem 0 .25rem; font-size: .9375rem; }
 .pg-reference ul { margin: 0; padding-left: 1.1rem; }

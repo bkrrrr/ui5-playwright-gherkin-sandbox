@@ -130,20 +130,10 @@ test("a failing step explains itself in the sandbox", async ({ page }) => {
 	await expect(sandbox.locator(".sbx-error")).toContainText('"Add"'); // the message names the button that exists
 });
 
-test("the step builder writes ui5-playwright-gherkin sentences from what the app shows", async ({ page }) => {
+test("examples from the step reference insert themselves at the cursor", async ({ page }) => {
 	await page.goto("./");
 	const sandbox = page.locator(".sandbox");
 	await expect(run(sandbox)).toBeEnabled({ timeout: 30_000 });
-	// suggestions are what the app shows: wait until it has drawn its buttons
-	await expect(sandbox.frameLocator("iframe").getByRole("button", { name: "Add" })).toBeVisible({ timeout: 30_000 });
-	const text = sandbox.locator(".pg-text input");
-	await text.fill("Ad");
-	await expect(page.getByRole("option", { name: "Add", exact: true })).toBeVisible(); // suggested from the app's buttons
-	await text.fill("Add");
-	await text.press("Escape");
-	await expect(sandbox.locator(".pg-preview")).toHaveText('When I press the button "Add"');
-	await sandbox.getByRole("button", { name: "Add step" }).click();
-	await expect.poll(() => source(sandbox)).toMatch(/When I press the button "Add"/);
 	// examples from the step reference insert themselves too
 	await sandbox.getByRole("option", { name: "Help" }).click();
 	await sandbox.getByRole("button", { name: "Then I should not see a dialog" }).click();
