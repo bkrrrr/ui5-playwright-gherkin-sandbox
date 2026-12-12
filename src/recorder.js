@@ -34,7 +34,7 @@ export async function startRecording({ viewer, appUrl, sites, before, scenarioNa
 	const page = newPage({ frame, appUrl });
 	const watching = data ? watchFrameData(frame) : null; // before the app loads: its manifest and $metadata
 	await page.goto(appUrl); // a fresh start, like a scenario's first step
-	const rec = { page, ui5: world(page, sites).ui5, doc: frame.contentDocument, interactions: [], queue: Promise.resolve(),
+	const rec = { page, ui5: world(page, { sites }).ui5, doc: frame.contentDocument, interactions: [], queue: Promise.resolve(),
 		values: new Map(), typed: new Set(), appTouched: 0, busy: false, checksOpen: false };
 	if (site) rec.interactions.push({ kind: "open", site });
 	let previews = new WeakMap(); // control -> the step it would record, while the page is unchanged
