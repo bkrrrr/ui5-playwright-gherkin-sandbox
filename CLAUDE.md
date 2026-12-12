@@ -14,13 +14,14 @@ https://bkrrrr.github.io/ui5-playwright-gherkin-sandbox/. License: PolyForm Nonc
 |---|---|---|
 | `sandbox-playwright-gherkin` | generic Gherkin runner (any JS env) + Playwright-style DOM driver (browser). Knows nothing about UI5 | `../sandbox-playwright-gherkin` |
 | `ui5-playwright-gherkin` | the UI5 steps and `Ui5Page`, written against a Playwright-style `page`; runs in Playwright and on the driver above. Also `/record` (naming elements like the steps do) | `../ui5-playwright-gherkin` |
-| `ui5-playwright-gherkin-sandbox` (this) | the UI that wires both together; the one dependency a page needs | here |
+| `ui5-playwright-gherkin-sandbox` (this) | the try-it page's UI on ui5-playwright-gherkin's `/runner` and `/frame`; the one dependency a page needs | here |
 
-The wiring (registry, `createPage`, world with a `Ui5Page`) lives here, not in the libraries: the
-place that puts things together owns the glue. ui5-playwright-gherkin exposes browser-safe paths for
-it: `/steps/index` (`defineSteps`), `/page` (`Ui5Page`), `/record`, `/steps.json`. Its main entry
-imports `@playwright/test`, so never import it here. It knows nothing of the sandbox: a
-bundle aliases its `#expect` to `sandbox-playwright-gherkin/dom` (as scripts/build-demo.js does).
+The wiring (registry, the frame's page, world with a `Ui5Page`) is ui5-playwright-gherkin's (since 0.3.6):
+`/runner` (runFeatures, world, stepChecker, formatFeature, isDisabled) and `/frame` (framePage, over
+sandbox-playwright-gherkin's DOM page), so this package and Abnamo depend on the library only, never on
+sandbox-playwright-gherkin directly. Also browser-safe: `/page`, `/record`, `/steps.json`. Its main entry
+imports `@playwright/test`, so never import it here. Its `#expect` is the browser one under the `browser`
+condition (scripts/build-demo.js resolves with it), no alias.
 
 The homepage (archsoft.de and abnamo.de, `../New Folder With Items/homepage`, GitHub) uses this package on
 `/technology/ui5-playwright-gherkin/` and builds the demo app with `build-app`.

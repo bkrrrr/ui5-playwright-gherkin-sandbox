@@ -59,11 +59,8 @@ const bundle = await rolldown({
 	input: join(root, "demo/main.js"),
 	cwd: root,
 	platform: "browser",
-	// ui5-playwright-gherkin's "#expect" -> its browser variant (sandbox-playwright-gherkin's expect)
-	resolve: {
-		alias: { "#expect": "sandbox-playwright-gherkin/dom" },
-		conditionNames: ["browser", "import", "module", "default"]
-	},
+	// the browser variants (ui5-playwright-gherkin's "#expect" is sandbox-playwright-gherkin's expect there)
+	resolve: { conditionNames: ["browser", "import", "module", "default"] },
 	logLevel: "warn"
 });
 const { output } = await bundle.write({
