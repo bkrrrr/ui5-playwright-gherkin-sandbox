@@ -14,8 +14,10 @@ export default defineConfig({
 		reuseExistingServer: !process.env.CI
 	},
 	projects: [
-		{ name: "desktop", use: { ...devices["Desktop Chrome"] }, grepInvert: /@phone/ },
-		{ name: "safari", use: { ...devices["Desktop Safari"] }, grepInvert: /@phone/ },
+		// the desktop projects keep the test driver's standard desktop window (DEVICE_SIZES.desktop, 1440 x 900), not the
+		// device's 1280 x 720: a narrower window lays the table out with fewer columns, and the checks then fail
+		{ name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, grepInvert: /@phone/ },
+		{ name: "safari", use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } }, grepInvert: /@phone/ },
 		{ name: "phone", use: { ...devices["Pixel 7"] }, grep: /@phone/ }
 	]
 });
