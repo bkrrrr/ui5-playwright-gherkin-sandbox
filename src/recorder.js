@@ -331,7 +331,7 @@ export async function startRecording({ viewer, appUrl, sites, before, scenarioNa
 			off();
 			frame.removeEventListener("load", onLoad);
 			viewer.hideBox();
-			return { data: watching?.stop() ?? null };
+			return { data: await watching?.finish() ?? null };
 		}
 	};
 }
