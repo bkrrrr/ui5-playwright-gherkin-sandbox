@@ -1,4 +1,4 @@
-// OpenUI5 for the sandbox's own UI. A host page that runs OpenUI5 already (Abnamo) keeps its own; a
+// OpenUI5 for the sandbox's own UI. A page that runs OpenUI5 already keeps its own; a
 // plain page (the demo, the homepage) gets one booted from the given sap-ui-core.js, which by default
 // is the demo app's own build next to it: one copy of OpenUI5 on the site, nothing from a CDN.
 

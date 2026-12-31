@@ -38,19 +38,6 @@ Bundle it for browsers (Rolldown, Vite, ...) with the `browser` condition: ui5-p
   for 3 seconds (Shift+Alt+F at once), while the file parses; the cursor keeps its place.
 - **Feature files:** one tab each. *Disable* puts `@skip` on the Feature line; *Run all* runs every
   file without it, *Run* the one shown. *Record* adds a scenario to the file shown.
-- **The parts**, for a page with a layout of its own: `createFeatures`, `createViewer`,
-  `browserStore` (any store with `list/read/write/remove` works, a Git host's for instance), `runFiles`.
-  `createFeatures({ parts: true, onResults })` splits the feature files further: `control` holds the
-  files and the editor (Feature | Help, and New, Disable, Delete as icons), `runControls` are Run, Run all,
-  Stop, Speed and Record for a toolbar of yours, and `results` is the results' page; `onResults({ title })`
-  gives the results' title as runs go ("Run · 2 not passed"). `parts: "controls"` hands over only the
-  run controls: the results stay with the files (Feature | Run | Help). Abnamo's workbench puts the
-  files with their results in one column, and the run controls over the app in the next.
-  `parts: "host"` hands over everything: `control` is the editor alone (no file tabs, no sections), `help`
-  the step reference, `results` the results, `controls` the buttons by name (`run`, `runAll`, `stop`,
-  `speed`, `record`, `newFile`, `disable`, `delete`); the host lists the files (`files()`,
-  `onFiles(files, current)`) and shows one with `open(path)`.
-
 - **The app** must be served from the same origin as the page: the steps reach into its frame.
 - **Styles** come with `mount()` (adopted style sheets, no `<style>` element or file to link), and
   follow the SAP theme parameters (`--sap…`). Restyle them with `--sbx-line`, `--sbx-muted`,
@@ -83,6 +70,7 @@ npm run build:app   # the demo app into .app-dist/ (slow, once)
 npm run build       # the live demo into dist/
 npm run serve       # http://localhost:4174/ui5-playwright-gherkin-sandbox/
 npm test            # dist/ in Chromium, WebKit and on a phone (Playwright); CI runs Chromium only
+npm run coverage    # builds, tests, and fails below 98 % of the lines: test-results/coverage/index.html
 ```
 
 The demo page (`demo/`) is the same sandbox with a page around it. `.github/workflows/pages.yml`

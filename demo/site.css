@@ -24,7 +24,7 @@ a { color: var(--link); }
 h1 { text-wrap: balance; }
 
 /* ---------- header: one sticky glass bar ---------- */
-.site-header { position: sticky; top: 0; z-index: 20; height: var(--header-h); }
+.site-header { position: sticky; top: 0; z-index: 5; /* under UI5's popups, which start at 10 */ height: var(--header-h); }
 .site-bar {
 	display: flex; align-items: center; gap: .5rem; height: 100%; box-sizing: border-box;
 	max-width: calc(var(--width) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter);

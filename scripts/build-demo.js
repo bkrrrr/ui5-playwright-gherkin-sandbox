@@ -66,7 +66,8 @@ const bundle = await rolldown({
 const { output } = await bundle.write({
 	dir: join(dist, "assets"),
 	format: "esm",
-	minify: true,
+	// while the tests count which code runs, the counts must find the source files
+	...(process.env.UI5_COVERAGE ? { sourcemap: "inline" } : { minify: true }),
 	comments: { legal: false }, // collected below, complete, in LICENSES.txt
 	entryFileNames: "[name].js",
 	chunkFileNames: "chunks/[name]-[hash].js"

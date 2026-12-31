@@ -23,18 +23,18 @@ jobs:
         with:
           node-version: 26
           cache: npm
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.ui5
           key: ui5-${{ hashFiles('app/ui5.yaml') }}
       - run: npm ci
-      - run: npm run build:app
-      - run: npm run build
       - run: npx playwright install --with-deps chromium
       # Chromium, desktop and phone. WebKit on Linux is far slower than Safari and times out here:
       # the safari project runs locally (npm test on a Mac).
-      - run: npx playwright test --project=desktop --project=phone
-      - uses: actions/upload-pages-artifact@v3
+      # Fails, too, when the tests run less than 98 % of the lines.
+      - run: npm run coverage
+      - run: npm run build # again: the counted build is not the one to publish
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
@@ -51,7 +51,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   publish:
     needs: test-and-build

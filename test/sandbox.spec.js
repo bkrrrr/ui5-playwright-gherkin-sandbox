@@ -1,6 +1,7 @@
 // Tests against the built demo (npm run build first), served as GitHub Pages serves it: under
 // /ui5-playwright-gherkin-sandbox/. No request may go to another host or outside that path.
-import { test, expect } from "@playwright/test";
+import { spawnSync } from "node:child_process";
+import { test, expect } from "./test.js";
 
 /** Collects requests to other hosts, failed responses and errors while a page is open. */
 function watch(page) {
@@ -369,4 +370,138 @@ test.describe("recording", () => {
 		await expect.poll(() => source(sandbox)).not.toMatch(/Scenario: Recorded/);
 		expect(problems).toEqual([]);
 	});
+});
+
+const open = async (page) => {
+	await page.goto("./");
+	const sandbox = page.locator(".sandbox");
+	await expect(run(sandbox)).toBeEnabled({ timeout: 30_000 });
+	return { sandbox, app: page.frameLocator(".sandbox iframe") };
+};
+const record = async (sandbox) => {
+	await sandbox.getByRole("button", { name: "Record" }).click();
+	await expect(sandbox.getByText(/Recording: use the app/)).toBeVisible();
+};
+const idle = (sandbox) => expect(sandbox.locator(".sbx-viewer")).toHaveAttribute("data-recorder", "idle");
+
+test("the command says how it is used", () => {
+	const { status, stderr } = spawnSync(process.execPath, ["bin/ui5-playwright-gherkin-sandbox.js"], { encoding: "utf8" });
+	expect(status).toBe(1);
+	expect(stderr).toContain("Usage: ui5-playwright-gherkin-sandbox build-app <dir>");
+});
+
+test("the theme follows the system's", async ({ page }) => {
+	await page.emulateMedia({ colorScheme: "light" });
+	await open(page);
+	await page.emulateMedia({ colorScheme: "dark" });
+	await expect.poll(() => page.evaluate(() => sap.ui.require("sap/ui/core/Theming").getTheme())).toBe("sap_horizon_dark");
+});
+
+test("a run of a file that does not parse says where", async ({ page }) => {
+	const { sandbox } = await open(page);
+	await write(sandbox, 'Feature: Messy\n  Scenario: One\n    When I press the button "Add"\n    Oops\n');
+	await run(sandbox).click();
+	await expect(sandbox.getByText(/^line 4, column 5: /)).toBeVisible();
+});
+
+test("a step no sentence matches: the snippet for it can be copied", async ({ page, context }) => {
+	const { sandbox } = await open(page);
+	await write(sandbox, "Feature: X\n\n  Scenario: Own step\n    When I fly away\n");
+	await run(sandbox).click();
+	await expect(sandbox.getByText(/1 undefined/)).toBeVisible({ timeout: 60_000 });
+	const copy = sandbox.getByRole("button", { name: "Copy snippet" });
+	await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("not allowed")); });
+	await copy.click();
+	await expect(page.getByText("Copying is blocked in this browser")).toBeVisible();
+	await page.evaluate(() => { delete navigator.clipboard.writeText; });
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	await copy.click();
+	await expect(page.getByText("Copied", { exact: true })).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("When('I fly away'");
+});
+
+test("feature files: a name that is taken, and none left", async ({ page }) => {
+	const { sandbox } = await open(page);
+	await fileAction(sandbox, "New");
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("textbox").fill("products");
+	await dialog.getByRole("button", { name: "Create" }).click();
+	await expect(dialog.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");
+	await dialog.getByRole("button", { name: "Cancel" }).click();
+	await expect(dialog).toBeHidden();
+	await fileAction(sandbox, "Delete");
+	await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
+	await expect(sandbox.getByText("No feature files", { exact: true })).toBeVisible();
+	await expect(editor(sandbox)).toBeHidden();
+});
+
+test.describe("recording in a window that shows the whole app", () => {
+	test.use({ viewport: { width: 1600, height: 2000 } });
+	test("recording: what hovering shows, keys, a field's value, and what no step can name", async ({ page }) => {
+		test.setTimeout(90_000);
+		const { sandbox, app } = await open(page);
+		await record(sandbox);
+		const label = sandbox.locator(".sbx-box span");
+		await app.getByRole("button", { name: "Add" }).click();
+		await expect(app.getByRole("dialog")).toBeVisible();
+		await idle(sandbox);
+		await expect(app.locator(".sapUiPopupInitial")).toHaveCount(0);
+
+		const name = app.getByRole("textbox", { name: "Name" });
+		await name.hover();
+		await expect(label).toHaveText('I write … into "Name" at the "dialog"');
+		await app.getByRole("combobox", { name: "Category" }).hover({ force: true });
+		await expect(label).toHaveText('I select … in "Category" at the "dialog"');
+		await name.hover(); // named already
+		await expect(label).toHaveText('I write … into "Name" at the "dialog"');
+
+		await name.fill("Tablet");
+		await name.click({ button: "right" });
+		await page.locator(".sbx-checks .sapMLIB").filter({ hasText: "the value of" }).click();
+		await expect.poll(() => source(sandbox)).toContain('Then the value of "Name" at the "dialog" is "Tablet"');
+		await name.press("Escape");
+		await expect.poll(() => source(sandbox)).toContain('When I press "Escape" key');
+		await expect(app.getByRole("dialog")).toBeHidden();
+		await idle(sandbox);
+
+		await app.locator("body").evaluate((body) => body.insertAdjacentHTML("beforeend", `<span id="decor" aria-hidden="true"
+			style="position:fixed;z-index:9;bottom:0;left:0;width:20px;height:20px;background:red"></span>`));
+		const before = await source(sandbox);
+		const notNamed = page.getByText("No step can name this element, so it was not recorded.");
+		await app.locator("#decor").click();
+		await expect(notNamed).toHaveCount(1);
+		await idle(sandbox);
+		await app.locator("#decor").click({ button: "right" });
+		await expect(notNamed).toHaveCount(2);
+		expect(await source(sandbox)).toBe(before);
+	});
+});
+
+test("phone: pressing and holding offers checks, scrolling is not a tap @phone", async ({ page }) => {
+	const { sandbox, app } = await open(page);
+	await sandbox.getByRole("button", { name: "Record" }).tap();
+	await expect(sandbox.getByText(/Recording: use the app/)).toBeVisible();
+	const recorded = async () => (await source(sandbox)).split(/Scenario: Recorded.*/)[1]?.trim();
+	await expect.poll(recorded).toBe("");
+	const { x, y, width, height } = await app.getByRole("button", { name: "Add" }).boundingBox();
+	const at = { x: x + width / 2, y: y + height / 2 };
+	const client = await page.context().newCDPSession(page);
+	const touch = (type, ...touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints });
+
+	await touch("touchStart", at);
+	const checks = page.locator(".sbx-checks .sapMLIB");
+	await expect(checks.first()).toBeVisible(); // while the finger is down
+	await touch("touchEnd");
+	await checks.first().tap();
+	const check = 'Then I should see the button "Add"';
+	await expect.poll(recorded).toBe(check);
+	await expect(checks).toHaveCount(0);
+	await idle(sandbox);
+
+	await touch("touchStart", at);
+	await touch("touchMove", { x: at.x, y: at.y + 60 });
+	await touch("touchEnd");
+	await idle(sandbox);
+	expect(await recorded()).toBe(check);
+	await expect(app.getByRole("dialog")).toHaveCount(0);
 });
