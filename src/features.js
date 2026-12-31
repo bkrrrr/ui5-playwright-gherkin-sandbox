@@ -1,7 +1,6 @@
 // The feature files of a store, in OpenUI5: a tab per file; New, Disable/Enable, Delete; Run (this
 // file) and Run all (all but the disabled ones); Feature | Run | Help: the editor and Record, the results, the step reference. Runs and recordings drive the app in the
-// viewer (viewer.js) with the sandbox's own runner, or a host's (`runner`, `recorder`: Abnamo runs
-// them in its container's browser).
+// viewer (viewer.js) with the sandbox's own runner.
 
 import { BAD, esc, insertStep, isDisabled, plural, referenceHtml, runFiles, setDisabled, stepHtml } from "./engine.js";
 import { createEditor } from "./editor.js";
@@ -41,33 +40,9 @@ const fileName = (path) => path.split("/").pop();
  * @param {Awaited<ReturnType<import("./viewer.js").createViewer>>} options.viewer
  * @param {string} options.appUrl  the app's page
  * @param {Record<string, string>} [options.sites]
- * @param {() => string | null} [options.macros]  the repo's steps/macros.feature
- * @param {(job: { features: { uri: string, source: string }[], tags?: string, signal: AbortSignal }) => Promise<object>} [options.runner]
- *   a host's runner instead of the sandbox's: resolves with { scenarios: [{ name, uri, steps: [{ keyword, text, status, error? }] }], errors? }
- * @param {{ start(site: string): Promise<void>, poll(): Promise<{ steps: string[], problems?: string[] }>, stop(): Promise<{ steps: string[], data?: object }> }} [options.recorder]
- *   a host's recorder instead of the sandbox's
- * @param {() => boolean} [options.recordData]  whether a recording also records the OData data the app reads (for a mock server)
- * @param {(data: { services: object[] }, scenario: { path: string, name: string }) => void | ((text: string) => string)
- *   | Promise<void | ((text: string) => string)>} [options.onRecordedData]
- *   the data of a recording that ended, for the host to keep (where, how: its business). It may return a
- *   function that rewrites the feature's text (stand-ins for personal data the steps typed): saved with it
- * @param {(path: string) => void} [options.onSaved]
  * @param {(activity: { kind: "run" | "record", active: boolean }) => void} [options.onActivity]  a phone layout shows the app meanwhile
- * @param {string} [options.select]  the file to show first
- * @param {boolean | "all" | "controls" | "host"} [options.parts]  for a host that lays the parts out itself. true or "all": `control`
- *   then holds the files and the editor only (Feature | Help), and the run controls (`runControls`) and the results
- *   (`results`) are the host's to place. "controls": only the run controls are the host's; the results stay in
- *   `control` (Feature | Run | Help). "host": every part is the host's: `control` is the editor alone (no file tabs,
- *   no sections), `help` the step reference, `results` the results, `controls` the buttons by name, and the files
- *   are chosen through `files()`, `open(path)` and `newFile()`; `onFiles` tells when they change
- * @param {(files: { path: string, disabled: boolean }[], current: string | null) => void} [options.onFiles]  with parts "host"
- * @param {() => void} [options.onFeature]  with parts "host": the editor should come into view (an example from the help was added)
- * @param {(results: { title: string, show: boolean }) => void} [options.onResults]  with parts: the results' title
- *   ("Run · 2 not passed"), and show: true when a run starts and the host should bring the results into view
  */
-export async function createFeatures({ store, viewer, appUrl, sites = {}, macros = () => null, runner, recorder, recordData = () => false,
-	onRecordedData = () => {}, onSaved = () => {}, onActivity = () => {}, select,
-	parts = false, onResults = () => {}, onFiles = () => {}, onFeature = () => {} }) {
+export async function createFeatures({ store, viewer, appUrl, sites = {}, onActivity = () => {} }) {
 	const [Page, OverflowToolbar, ToolbarSpacer, Button, SegmentedButton, SegmentedButtonItem, IconTabBar, IconTabFilter, VBox,
 		MessageStrip, Text, Label, Select, Item, Input, HTML, MessageToast, MessageBox, Dialog,
 		ResponsivePopover, List, StandardListItem, IconPool, InvisibleText, OverflowToolbarLayoutData, IllustratedMessage] = await use(["sap/m/Page", "sap/m/OverflowToolbar", "sap/m/ToolbarSpacer",
@@ -76,11 +51,6 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		"sap/ui/core/HTML", "sap/m/MessageToast", "sap/m/MessageBox", "sap/m/Dialog",
 		"sap/m/ResponsivePopover", "sap/m/List", "sap/m/StandardListItem", "sap/ui/core/IconPool", "sap/ui/core/InvisibleText", "sap/m/OverflowToolbarLayoutData", "sap/m/IllustratedMessage"]);
 
-	// parts: true (or "all"): the run controls and the results are the host's; "controls": the run controls only,
-	// the results stay here (Feature | Run | Help)
-	const hostControls = Boolean(parts);
-	const hostFiles = parts === "host";
-	const hostResults = parts === true || parts === "all" || hostFiles;
 	adoptStyles(document);
 	let delay = 350;
 	let controller = null; // the run now
@@ -97,7 +67,7 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	};
 
 	// ---------- the toolbar: runs, then files ----------
-	// A column can be narrow (a phone, three columns in Abnamo): the runs never go into the overflow
+	// A column can be narrow (a phone): the runs never go into the overflow
 	// menu, the file actions may.
 	const always = () => new OverflowToolbarLayoutData({ priority: "NeverOverflow" });
 	const mayHide = () => new OverflowToolbarLayoutData({ priority: "Low" });
@@ -113,29 +83,20 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	const stopButton = new Button({ icon: "sap-icon://stop", tooltip: TEXT.stop, enabled: false, layoutData: always(), press: () => controller?.abort(new Error("Stopped")) });
 	const runButton = new Button({ text: TEXT.run, icon: "sap-icon://media-play", type: "Emphasized", tooltip: TEXT.runHint, enabled: false, layoutData: always(), press: () => run() });
 	const runAllButton = new Button({ text: TEXT.runAll, icon: "sap-icon://media-forward", tooltip: TEXT.runAllHint, enabled: false, layoutData: always(), press: () => runAll() });
-	const runControls = [runButton, runAllButton, stopButton, speed];
-	const toolbar = hostControls ? null : new OverflowToolbar({ content: [...runControls, new ToolbarSpacer(), newButton, disableButton, deleteButton] });
+	const toolbar = new OverflowToolbar({ content: [runButton, runAllButton, stopButton, speed, new ToolbarSpacer(), newButton, disableButton, deleteButton] });
 
 	// ---------- the sections ----------
 	const sectionItems = { feature: new SegmentedButtonItem({ key: "feature", text: TEXT.feature }),
 		results: new SegmentedButtonItem({ key: "results", text: TEXT.results }), help: new SegmentedButtonItem({ key: "help", text: TEXT.help }) };
 	const sections = new SegmentedButton({ selectedKey: "feature", tooltip: TEXT.section,
-		items: hostResults ? [sectionItems.feature, sectionItems.help] : Object.values(sectionItems),
+		items: Object.values(sectionItems),
 		selectionChange: (e) => show(e.getParameter("item").getKey()) });
 	const recordButton = new Button({ text: TEXT.record, icon: "sap-icon://record", enabled: false, layoutData: always(), press: () => (rec ? stopRecording() : record()) });
-	// with parts, Record goes with the run controls (the host's), and the file actions come here: as icons
-	// (their names as tooltips), so that they fit next to the sections and never go into a menu
-	// (with parts "host" the host places them: they keep their names and may go into its overflow)
-	const iconsOnly = hostControls && !hostFiles;
-	if (hostControls) runControls.push(recordButton);
-	if (iconsOnly) for (const b of [newButton, disableButton, deleteButton]) b.setTooltip(b.getText()).setText("").setLayoutData(always());
-	const sectionBar = new OverflowToolbar({ style: "Clear", content: hostFiles ? [] : hostControls
-		? [sections, new ToolbarSpacer(), newButton, disableButton, deleteButton]
-		: [sections, new ToolbarSpacer(), recordButton] });
+	const sectionBar = new OverflowToolbar({ style: "Clear", content: [sections, new ToolbarSpacer(), recordButton] });
 
 	const parseErrors = new MessageStrip({ type: "Error", showIcon: true, visible: false });
 	const editor = await createEditor({
-		label: TEXT.featureLabel, names: (kind) => appNames(kind), sites: () => Object.keys(sites), macros,
+		label: TEXT.featureLabel, names: (kind) => appNames(kind), sites: () => Object.keys(sites),
 		onChange: () => { queueSave(); updateDisabledButton(); }, onRun: () => run()
 	});
 	const hint = (text) => new Text({ text }).addStyleClass("sbx-hint");
@@ -148,9 +109,6 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	// before the first run: an illustrated empty state (Fiori), gone once a run lays out its results
 	const noRun = new IllustratedMessage({ illustrationType: "sapIllus-NoActivities", illustrationSize: "Spot", title: TEXT.noRunTitle, description: TEXT.noRun });
 	const resultsSection = new VBox({ visible: false, items: [summary, noRun, dom(resultsEl)] });
-	// with parts: the results on a page of their own, which scrolls (and follows the running step)
-	const resultsPage = hostResults ? new Page({ showHeader: false, enableScrolling: true, content: [resultsSection] }).addStyleClass("sbx-features sbx-results-page") : null;
-	if (hostResults) resultsSection.setVisible(true);
 
 	const referenceEl = document.createElement("div");
 	referenceEl.className = "pg-reference";
@@ -159,32 +117,21 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		const example = e.target.closest("[data-example]");
 		if (example) insert(example.dataset.example);
 	});
-	const helpSection = new VBox({ visible: hostFiles, items: [hint(TEXT.stepsHint), dom(referenceEl)] }).addStyleClass("sbx-help");
+	const helpSection = new VBox({ visible: false, items: [hint(TEXT.stepsHint), dom(referenceEl)] }).addStyleClass("sbx-help");
 
 	const noFiles = new IllustratedMessage({ illustrationType: "sapIllus-NoEntries", illustrationSize: "Spot", title: TEXT.noFilesTitle, description: TEXT.noFiles,
 		visible: false, additionalContent: [new Button({ text: TEXT.newFile, icon: "sap-icon://add", type: "Emphasized", press: () => newFile() })] });
-	// with parts "host" there are no file tabs and no sections: the host lists the files and places the editor and the help
-	const tabs = hostFiles ? null : new IconTabBar({ expandable: false, applyContentPadding: false, headerMode: "Inline", tabDensityMode: "Compact",
+	const tabs = new IconTabBar({ expandable: false, applyContentPadding: false, headerMode: "Inline", tabDensityMode: "Compact",
 		select: (e) => { open(e.getParameter("key")); show("feature"); },
-		content: hostResults ? [noFiles, sectionBar, featureSection, helpSection] : [noFiles, sectionBar, featureSection, resultsSection, helpSection] }).addStyleClass("sbx-files");
-	const page = hostFiles ? new VBox({ items: [noFiles, featureSection] }).addStyleClass("sbx-features sbx-host")
-		: new Page({ showHeader: false, enableScrolling: true, content: hostControls ? [tabs] : [toolbar, tabs] }).addStyleClass("sbx-features");
+		content: [noFiles, sectionBar, featureSection, resultsSection, helpSection] }).addStyleClass("sbx-files");
+	const page = new Page({ showHeader: false, enableScrolling: true, content: [toolbar, tabs] }).addStyleClass("sbx-features");
 
 	let shown = "feature";
-	const resultsTitle = (title) => (hostResults ? onResults({ title, show: false }) : sectionItems.results.setText(title));
 	const show = (name) => {
-		if (hostResults && name === "results") {
-			onResults({ title: sectionItems.results.getText(), show: true });
-			return;
-		}
-		if (hostFiles) {
-			if (name === "feature") onFeature();
-			return;
-		}
 		shown = name;
 		sections.setSelectedKey(name);
 		featureSection.setVisible(name === "feature");
-		if (!hostResults) resultsSection.setVisible(name === "results"); // with parts the results are the host's, always shown
+		resultsSection.setVisible(name === "results");
 		helpSection.setVisible(name === "help");
 	};
 
@@ -192,26 +139,25 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 	const disabledOf = new Map();
 	async function refresh(selectPath = current) {
 		const paths = (await store.list()).filter((p) => p.endsWith(".feature") && p.startsWith("features/"));
-		tabs?.destroyItems();
+		tabs.destroyItems();
 		disabledOf.clear();
 		for (const path of paths) {
 			const disabled = isDisabled(await store.read(path).catch(() => ""));
 			disabledOf.set(path, disabled);
-			tabs?.addItem(new IconTabFilter({ key: path, text: fileName(path), tooltip: path + (disabled ? ` (${TEXT.disabled})` : ""),
+			tabs.addItem(new IconTabFilter({ key: path, text: fileName(path), tooltip: path + (disabled ? ` (${TEXT.disabled})` : ""),
 				icon: disabled ? "sap-icon://hide" : "" }));
 		}
 		const next = paths.includes(selectPath) ? selectPath : paths[0] ?? null;
 		noFiles.setVisible(!next);
 		sectionBar.setVisible(Boolean(next));
-		if (hostFiles) featureSection.setVisible(Boolean(next));
-		else if (next) show(shown);
-		else for (const c of [featureSection, helpSection, ...(hostResults ? [] : [resultsSection])]) c.setVisible(false);
+		if (next) show(shown);
+		else for (const c of [featureSection, helpSection, resultsSection]) c.setVisible(false);
 		await open(next);
 	}
 	async function open(path) {
 		await flushSave();
 		current = path;
-		if (path) tabs?.setSelectedKey(path);
+		if (path) tabs.setSelectedKey(path);
 		editor.load(path ? await store.read(path).catch(() => "") : "");
 		editor.setEditable(Boolean(path));
 		parseErrors.setVisible(false);
@@ -219,19 +165,15 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		runButton.setEnabled(Boolean(path) && !controller && !rec);
 		runAllButton.setEnabled((await store.list()).some((p) => p.endsWith(".feature")) && !controller && !rec);
 		updateDisabledButton();
-		announce();
 	}
-	const listed = () => [...disabledOf].map(([path, disabled]) => ({ path, disabled }));
-	const announce = () => { if (hostFiles) onFiles(listed(), current); };
 	function updateDisabledButton() {
 		const disabled = isDisabled(editor.value());
 		const label = disabled ? TEXT.enable : TEXT.disable;
-		(iconsOnly ? disableButton.setTooltip(label) : disableButton.setText(label)).setIcon(disabled ? "sap-icon://show" : "sap-icon://hide");
+		disableButton.setText(label).setIcon(disabled ? "sap-icon://show" : "sap-icon://hide");
 		if (current && disabledOf.get(current) !== disabled) {
 			disabledOf.set(current, disabled);
-			const tab = tabs?.getItems().find((t) => t.getKey() === current);
+			const tab = tabs.getItems().find((t) => t.getKey() === current);
 			tab?.setIcon(disabled ? "sap-icon://hide" : "").setTooltip(current + (disabled ? ` (${TEXT.disabled})` : ""));
-			announce();
 		}
 	}
 	// the editor's text is saved a moment after typing stops, and before anything else uses it
@@ -241,7 +183,7 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 		const text = editor.value();
 		saving = setTimeout(() => {
 			saving = 0;
-			saved = saved.then(() => store.write(path, text)).then(() => onSaved(path), (error) => MessageToast.show(String(error.message ?? error)));
+			saved = saved.then(() => store.write(path, text)).catch((error) => MessageToast.show(String(error.message ?? error)));
 		}, 400);
 	}
 	async function flushSave() {
@@ -250,7 +192,7 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 			saving = 0;
 			const path = current;
 			const text = editor.value();
-			saved = saved.then(() => store.write(path, text)).then(() => onSaved(path));
+			saved = saved.then(() => store.write(path, text));
 		}
 		await saved.catch(() => {});
 	}
@@ -276,7 +218,6 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 				const title = raw.split("/").pop().replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase());
 				const site = Object.keys(sites)[0];
 				await store.write(path, `Feature: ${title}\n\n  Scenario: ${title}\n${site ? `    Given I open the site "${site}"\n` : ""}`);
-				onSaved(path);
 				dialog.close();
 				await refresh(path);
 				show("feature");
@@ -296,7 +237,6 @@ export async function createFeatures({ store, viewer, appUrl, sites = {}, macros
 				clearTimeout(saving);
 				saving = 0;
 				await store.remove(path);
-				onSaved(path);
 				current = null;
 				await refresh();
 			}
@@ -355,7 +295,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 	let followed = null; // the row followed last: again once the summary has pushed it down
 	const follow = (li) => {
 		followed = li;
-		const column = (resultsPage ?? page).getDomRef("cont");
+		const column = page.getDomRef("cont");
 		if (!column || !li?.isConnected || !li.getClientRects().length) return; // not laid out (yet)
 		const row = li.getBoundingClientRect();
 		const box = column.getBoundingClientRect();
@@ -377,7 +317,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 			const group = document.createElement("section");
 			group.className = "sbx-group";
 			const head = document.createElement("h4");
-			const line = s.example?.line ?? s.line; // a host's runner may not know it
+			const line = s.example?.line ?? s.line;
 			const where = [several && fileName(s.uri), line && `line ${line}`].filter(Boolean).join(" ");
 			head.textContent = `${(s.name || TEXT.untitled) + (s.example ? ` (${Object.values(s.example.values).join(", ")})` : "")}${where ? ` · ${where}` : ""}`;
 			const list = document.createElement("ul");
@@ -405,7 +345,6 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 			.setText(`${parts.join(" · ")}${steps != null ? ` · ${plural(steps, "step")}` : ""}${seconds != null ? ` in ${seconds.toFixed(1)} s` : ""}${stopped ? " (stopped)" : ""}`)
 			.setVisible(true);
 		sectionItems.results.setText(bad ? `${TEXT.results} · ${bad} not passed` : `${TEXT.results} ✓`);
-		resultsTitle(sectionItems.results.getText());
 		// the summary above the rows pushes them down once it is drawn: follow the last one again then
 		requestAnimationFrame(() => requestAnimationFrame(() => follow(followed)));
 	}
@@ -414,7 +353,7 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 	const busy = (on) => {
 		for (const b of [runButton, runAllButton, recordButton, newButton, deleteButton, disableButton]) b.setEnabled(!on && Boolean(current || b === newButton || b === runAllButton));
 		stopButton.setEnabled(on);
-		tabs?.getItems().forEach((t) => t.setEnabled(!on));
+		tabs.getItems().forEach((t) => t.setEnabled(!on));
 	};
 	async function execute(features, { tags } = {}) {
 		if (controller || rec || !features.length) return null;
@@ -425,23 +364,18 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 		parseErrors.setVisible(false);
 		summary.setVisible(false);
 		sectionItems.results.setText(TEXT.results);
-		resultsTitle(TEXT.results);
 		try {
-			if (runner) return await executeElsewhere(features, { tags, signal });
 			let rows = new Map();
 			const execution = runFiles(features, {
-				frame: viewer.frame, appUrl, sites, tags, macros: macros(), signal, delay: () => delay,
+				frame: viewer.frame, appUrl, sites, tags, signal, delay: () => delay,
 				onAction: (action) => viewer.highlight(action, delay), onNavigate: (url) => viewer.address(url)
 			});
-			execution.on("run-started", ({ scenarios, errors, definitionErrors }) => {
+			execution.on("run-started", ({ scenarios, errors }) => {
 				if (errors.length) {
 					showParseErrors(errors);
 					return;
 				}
 				rows = lay(scenarios);
-				if (definitionErrors.length) {
-					summary.setType("Error").setText(definitionErrors.map((d) => `${d.keyword ?? "Step"}('${d.pattern}'): ${d.message}`).join("\n")).setVisible(true);
-				}
 				show("results");
 			});
 			execution.on("step-started", ({ step }) => {
@@ -461,28 +395,6 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 			busy(false);
 			onActivity({ kind: "run", active: false });
 		}
-	}
-	/** A host's runner: results come at the end. */
-	async function executeElsewhere(features, { tags, signal }) {
-		const started = Date.now();
-		noRun.setVisible(false);
-		resultsEl.innerHTML = `<p class="sbx-hint">…</p>`;
-		show("results");
-		const result = await runner({ features, tags, signal });
-		if (result.errors?.length) {
-			showParseErrors(result.errors);
-			return result;
-		}
-		const scenarios = result.scenarios ?? [];
-		const rows = lay(scenarios);
-		const counts = { total: scenarios.length };
-		for (const s of scenarios) {
-			for (const [i, step] of s.steps.entries()) paint(rows.get(step.id ?? `${s.name}#${i}`), step.status, { error: step.error, duration: step.duration });
-			const status = s.status ?? (s.steps.find((st) => BAD.includes(st.status))?.status ?? (s.steps.every((st) => st.status === "skipped") ? "skipped" : "passed"));
-			counts[status] = (counts[status] ?? 0) + 1;
-		}
-		summarize(counts, scenarios.reduce((n, s) => n + s.steps.length, 0), (Date.now() - started) / 1000, signal.aborted);
-		return result;
 	}
 	async function run() {
 		if (!current) return null;
@@ -526,37 +438,11 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 		viewer.note(TEXT.recording);
 		onActivity({ kind: "record", active: true });
 		try {
-			const scenario = { path: current, name: scenarioName };
-			const keepData = async (data) => {
-				if (!data?.services?.length) return;
-				try {
-					const rewrite = await onRecordedData(data, scenario);
-					if (typeof rewrite === "function") setText(rewrite(editor.value()));
-				} catch (error) {
-					MessageToast.show(String(error?.message ?? error));
-				}
-			};
-			if (recorder) {
-				await recorder.start(site, { data: recordData() });
-				const write = (steps) => setText(`${before}\n  Scenario: ${scenarioName}\n${steps.map((s) => `    ${s}`).join("\n")}\n`);
-				const timer = setInterval(async () => { const now = await recorder.poll().catch(() => null); if (now) write(now.steps); }, 1000);
-				rec = { stop: async () => {
-					clearInterval(timer);
-					const done = await recorder.stop();
-					write(done.steps);
-					await keepData(done.data);
-				} };
-			} else {
-				const inPage = await startRecording({
-					viewer, appUrl, sites, before, scenarioName, site, onText: setText, offerChecks,
-					toast: (message) => MessageToast.show(message), onBusy: (on) => viewer.busy(on),
-					text: { cannotName: TEXT.cannotName, cannotNameHover: TEXT.cannotNameHover }, data: recordData()
-				});
-				rec = { stop: async () => {
-					const { data } = await inPage.stop();
-					await keepData(data);
-				} };
-			}
+			rec = await startRecording({
+				viewer, appUrl, sites, before, scenarioName, site, onText: setText, offerChecks,
+				toast: (message) => MessageToast.show(message), onBusy: (on) => viewer.busy(on),
+				text: { cannotName: TEXT.cannotName, cannotNameHover: TEXT.cannotNameHover }
+			});
 		} catch (error) {
 			rec = null;
 			stopped();
@@ -577,39 +463,6 @@ ${result.snippet ? `<pre class="sbx-snippet">${esc(result.snippet)}</pre><button
 		stopped();
 	}
 
-	await refresh(select);
-	return {
-		control: page,
-		/** With parts (any): Run, Run all, Stop, Speed and Record, for the host's toolbar. */
-		runControls: hostControls ? runControls : null,
-		/** With parts true, "all" or "host": the results, a page that scrolls. */
-		results: resultsPage,
-		/** With parts "host": the step reference (its examples are added to the file at the cursor). */
-		help: hostFiles ? helpSection : null,
-		/** With parts (any): the buttons by name, for the host to place. */
-		controls: hostControls ? { run: runButton, runAll: runAllButton, stop: stopButton, speed, record: recordButton,
-			newFile: newButton, disable: disableButton, delete: deleteButton } : null,
-		/** The feature files, each with whether it is disabled (@skip). */
-		files: listed,
-		/** Shows a file in the editor. */
-		open: async (path) => { if (path !== current) await (disabledOf.has(path) ? open(path) : refresh(path)); },
-		newFile: () => newFile(),
-		run, runAll,
-		stop: () => controller?.abort(new Error("Stopped")),
-		record, stopRecording,
-		/** Reads the store again (another repo, files changed elsewhere). */
-		refresh: (path) => refresh(path),
-		/** The file shown. */
-		current: () => current,
-		/** Waits until the editor's text is in the store. */
-		flush: flushSave,
-		destroy() {
-			controller?.abort(new Error("Stopped"));
-			checkMenu?.destroy();
-			page.destroy();
-			resultsPage?.destroy();
-			if (hostFiles) for (const c of [sectionBar, sections, helpSection, newButton, disableButton, deleteButton]) c.destroy();
-			if (hostControls) for (const c of runControls) c.destroy();
-		}
-	};
+	await refresh();
+	return { control: page, run, runAll, stop: () => controller?.abort(new Error("Stopped")) };
 }

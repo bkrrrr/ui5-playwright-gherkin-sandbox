@@ -2,10 +2,9 @@
 //
 //   { list(): Promise<string[]>, read(path): Promise<string>, write(path, text): Promise<void>,
 //     remove(path): Promise<void> }        paths such as "features/products.feature"
-//   optional: changes(): Promise<{ path, status }[]>, discard(path?): Promise<void>  (what differs from the start)
 //
 // browserStore keeps them in this browser (localStorage): the files it starts with, plus what was
-// changed, added or removed here. A host (Abnamo) gives a store of its own: a Git host's files.
+// changed, added or removed here.
 
 /**
  * @param {object} options
@@ -35,21 +34,6 @@ export function browserStore({ files, key = "ui5-sandbox.files", storage = globa
 		async remove(path) {
 			if (path in files) changes[path] = null;
 			else delete changes[path];
-			keep();
-		},
-		/** What differs from the files it started with: new, changed, deleted. */
-		async changes() {
-			return Object.keys(changes).sort().map((path) => ({ path, status: changes[path] == null ? "deleted" : path in files ? "changed" : "new" }));
-		},
-		/** Drops the changes to one file, or all. */
-		async discard(path) {
-			if (path) delete changes[path];
-			else changes = {};
-			keep();
-		},
-		/** Back to the files it started with. */
-		async reset() {
-			changes = {};
 			keep();
 		}
 	};

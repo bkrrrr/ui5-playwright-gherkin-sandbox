@@ -1,6 +1,6 @@
 {
   "name": "ui5-playwright-gherkin-sandbox",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "Try ui5-playwright-gherkin in the browser: feature files with an editor, a step builder, a recorder and live results (OpenUI5), running the steps against a UI5 app",
   "homepage": "https://bkrrrr.github.io/ui5-playwright-gherkin-sandbox/",
   "repository": {
@@ -27,7 +27,19 @@
     "build:app": "node bin/ui5-playwright-gherkin-sandbox.js build-app .app-dist",
     "serve": "node scripts/serve.js dist 4174 ui5-playwright-gherkin-sandbox",
     "test": "playwright test",
+    "test:all": "npm run build:app && npm run build && playwright test --project=desktop --project=phone",
+    "coverage": "ui5-playwright-gherkin coverage npm run test:all",
     "prepublishOnly": "node scripts/check-publish.js && npm run build:app && npm run build && npm test"
+  },
+  "coverage": {
+    "code": [
+      "src",
+      "bin"
+    ],
+    "served": {
+      "/ui5-playwright-gherkin-sandbox/assets/": "dist/assets",
+      "/ui5-playwright-gherkin-sandbox/assets/chunks/": "dist/assets/chunks"
+    }
   },
   "keywords": [
     "ui5",
@@ -42,7 +54,7 @@
   ],
   "license": "PolyForm-Noncommercial-1.0.0",
   "dependencies": {
-    "ui5-playwright-gherkin": "^0.3.16"
+    "ui5-playwright-gherkin": "^0.3.17"
   },
   "peerDependencies": {
     "@ui5/cli": ">=4"
@@ -56,6 +68,9 @@
     "@fontsource/lato": "6.0.2",
     "@playwright/test": "1.66.1",
     "@ui5/cli": "4.1.0",
+    "magic-string": "^1.5.4",
+    "monocart-coverage-reports": "3.3.3",
+    "playwright-bdd": "10.0.0",
     "rolldown": "1.6.0"
   },
   "engines": {

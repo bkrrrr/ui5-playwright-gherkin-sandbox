@@ -3,12 +3,12 @@
 // viewer.js) is OpenUI5; this is plain code.
 
 import {
-	ANIMATION_MODE, BAD, formatFeature, formatSnippet, isDisabled, runFeatures, setDisabled, SKIP_TAG, stepChecker, world
+	ANIMATION_MODE, BAD, formatFeature, formatSnippet, isDisabled, runFeatures, setDisabled, stepChecker, world
 } from "ui5-playwright-gherkin/runner";
 import { framePage } from "ui5-playwright-gherkin/frame";
 import catalog from "ui5-playwright-gherkin/steps.json";
 
-export { ANIMATION_MODE, BAD, catalog, formatFeature, isDisabled, setDisabled, SKIP_TAG, stepChecker, world };
+export { ANIMATION_MODE, BAD, catalog, formatFeature, isDisabled, setDisabled, stepChecker, world };
 const SNIPPET_BODY = "// e.g. await page.getByRole('button', { name: 'Save' }).click();\nreturn 'pending';";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -63,20 +63,18 @@ export function insertStep(value, caret, line) {
  * @param {string} options.appUrl  what a relative site resolves against
  * @param {Record<string, string>} [options.sites]
  * @param {string} [options.tags]  a tag expression: only scenarios that match
- * @param {string | null} [options.macros]  the repo's steps/macros.feature
  * @param {AbortSignal} [options.signal]
  * @param {() => number} [options.delay]  ms between actions (to watch the run)
  * @param {(action: object) => void} [options.onAction]  where a step acts (the highlight box)
  * @param {(url: string) => void} [options.onNavigate]
- * @param {string} [options.animationMode]  UI5's animation mode for the sites opened (default "none")
  * @returns the execution of sandbox-playwright-gherkin's runFeatures (on(...), result)
  */
 export function runFiles(features, {
-	frame, appUrl, sites = {}, tags, macros, signal, delay, onAction, onNavigate, animationMode = ANIMATION_MODE
+	frame, appUrl, sites = {}, tags, signal, delay, onAction, onNavigate
 }) {
 	return runFeatures(features, {
-		macros, signal, tags,
-		createWorld: () => world(newPage({ frame, appUrl, signal, delay, onAction, onNavigate }), { sites, animationMode }),
+		signal, tags,
+		createWorld: () => world(newPage({ frame, appUrl, signal, delay, onAction, onNavigate }), { sites, animationMode: ANIMATION_MODE }),
 		snippet: (info) => formatSnippet(info, { world: "{ page }", body: SNIPPET_BODY })
 	});
 }

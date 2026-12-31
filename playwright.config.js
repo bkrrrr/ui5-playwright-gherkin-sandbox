@@ -5,7 +5,6 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
 	testDir: "test",
 	fullyParallel: true,
-	retries: process.env.CI ? 1 : 0,
 	reporter: process.env.CI ? "github" : "list",
 	use: { baseURL: "http://localhost:4174/ui5-playwright-gherkin-sandbox/" },
 	webServer: {

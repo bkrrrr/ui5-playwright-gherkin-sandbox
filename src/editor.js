@@ -21,13 +21,12 @@ const KEYWORD_TYPED = /^(\s*)((?:Given|When|Then|And|But|\*) |(?:Feature|Rule|Ba
  * @param {string} options.label  the editor's accessible name
  * @param {(kind: string) => string[]} [options.names]  what the app shows of a kind ("" any), for suggestions
  * @param {() => string[]} [options.sites]  site names, for `Given I open the site "…"`
- * @param {() => string | null} [options.macros]  the repo's steps/macros.feature: its sentences count as known
  * @param {() => void} [options.onChange]  the user changed the text
  * @param {() => void} [options.onRun]  Ctrl/⌘ + Enter
  * @param {number} [options.minLines]
  * @param {number} [options.formatAfter]  ms without typing before the file is formatted (0: only on leaving it and Shift+Alt+F)
  */
-export async function createEditor({ label, names = () => [], sites = () => [], macros = () => null, onChange = () => {}, onRun = () => {}, minLines = 12,
+export async function createEditor({ label, names = () => [], sites = () => [], onChange = () => {}, onRun = () => {}, minLines = 12,
 	formatAfter = 3000 }) {
 	const [CodeEditor, aceModule] = await use(["sap/ui/codeeditor/CodeEditor", "sap/ui/codeeditor/js/ace/ace"]);
 	const { Range } = (aceModule ?? globalThis.ace).require("ace/range");
@@ -109,6 +108,12 @@ export async function createEditor({ label, names = () => [], sites = () => [], 
 		}
 	}];
 
+	// Ace filters the list a moment after a key: picked before that, what was typed meanwhile would stay ("bubutton")
+	ace.container.addEventListener("keydown", (e) => {
+		const list = ace.completer;
+		if (["Enter", "Tab"].includes(e.key) && list?.activated && list.completions) list.updateCompletions(true);
+	}, true);
+
 	// ---------- indentation: a keyword line takes its place as the keyword is typed ----------
 	ace.commands.on("afterExec", (e) => {
 		if (e.command.name !== "insertstring") return;
@@ -137,7 +142,7 @@ export async function createEditor({ label, names = () => [], sites = () => [], 
 	function check() {
 		clearTimeout(checking);
 		checking = 0;
-		const marks = checker(ace.getValue(), macros());
+		const marks = checker(ace.getValue());
 		session.setAnnotations(marks.map((m) => ({ row: m.line - 1, column: Math.max(0, (m.column ?? 1) - 1), text: m.text, type: m.type })));
 		for (const id of markers) session.removeMarker(id);
 		markers = marks.map((m) => {

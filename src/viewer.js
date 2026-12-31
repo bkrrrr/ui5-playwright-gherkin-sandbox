@@ -44,9 +44,8 @@ export async function createViewer({ appUrl, stage = document.body, viewport, te
 
 	// over the control's place, every frame: a layout's columns slide and resize
 	let last = "";
-	let raf = 0;
 	const follow = () => {
-		raf = requestAnimationFrame(follow);
+		requestAnimationFrame(follow);
 		const spot = control.getDomRef();
 		if (spot?.isConnected) {
 			const host = spot.closest(".sapFFCLColumn") ?? stage;
@@ -74,7 +73,7 @@ export async function createViewer({ appUrl, stage = document.body, viewport, te
 		const [left, top, width, height] = place.split(",");
 		Object.assign(el.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
 	};
-	raf = requestAnimationFrame(follow);
+	requestAnimationFrame(follow);
 
 	// the frame at a size of its own (a step's phone, the given viewport) is scaled to fit
 	let scale = 1;
@@ -86,10 +85,8 @@ export async function createViewer({ appUrl, stage = document.body, viewport, te
 		frame.classList.toggle("sbx-sized", Boolean(w && h));
 	};
 	if (viewport) Object.assign(frame.style, { width: `${viewport.width}px`, height: `${viewport.height}px` });
-	const resized = new ResizeObserver(fit);
-	resized.observe(port);
-	const styled = new MutationObserver(fit);
-	styled.observe(frame, { attributes: true, attributeFilter: ["style"] });
+	new ResizeObserver(fit).observe(port);
+	new MutationObserver(fit).observe(frame, { attributes: true, attributeFilter: ["style"] });
 	fit();
 
 	// The box over the app: where the step acts (accent colour), green when a check passed. It fades
@@ -169,13 +166,6 @@ export async function createViewer({ appUrl, stage = document.body, viewport, te
 		opener(x, y) {
 			Object.assign(opener.style, { left: `${frame.offsetLeft + x * scale}px`, top: `${frame.offsetTop + y * scale}px` });
 			return opener;
-		},
-		destroy() {
-			cancelAnimationFrame(raf);
-			resized.disconnect();
-			styled.disconnect();
-			el.remove();
-			control.destroy();
 		}
 	};
 }

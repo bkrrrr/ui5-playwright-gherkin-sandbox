@@ -4,20 +4,18 @@
 // running on sandbox-playwright-gherkin's runner and Playwright-like driver.
 //
 // mount() puts the two parts side by side in a FlexibleColumnLayout: the feature files (features.js)
-// and the app (viewer.js). A host with a layout of its own (Abnamo) uses the parts directly.
+// and the app (viewer.js).
 //
 // Typed step definitions are not offered: they would need `new Function`, which a strict Content
 // Security Policy forbids.
 
 import { browserStore } from "./store.js";
 import { createFeatures, TEXT } from "./features.js";
-import { createEditor } from "./editor.js";
 import { createViewer } from "./viewer.js";
 import { adoptStyles } from "./styles.js";
 import { loadUi5, setTheme, use } from "./ui5.js";
 
-export { browserStore, createEditor, createFeatures, createViewer, loadUi5, setTheme, TEXT };
-export { isDisabled, setDisabled, SKIP_TAG, runFiles } from "./engine.js";
+export { setTheme };
 
 /**
  * Renders the sandbox into `element` (its content is replaced) and loads the app.
@@ -30,7 +28,7 @@ export { isDisabled, setDisabled, SKIP_TAG, runFiles } from "./engine.js";
  * @param {string} [options.ui5]  OpenUI5's sap-ui-core.js, when the page has no OpenUI5 (default: the app's, base + "resources/sap-ui-core.js")
  * @param {string} [options.theme]  sap_horizon (default), sap_horizon_dark, sap_horizon_hcb, sap_horizon_hcw
  * @param {string | null} [options.keep]  a localStorage key to keep the user's changes under; default: nothing is kept
- * @returns {Promise<{ run: () => Promise<object>, runAll: () => Promise<object>, stop: () => void, features: object, viewer: object }>}
+ * @returns {Promise<{ run: () => Promise<object>, runAll: () => Promise<object>, stop: () => void }>}
  */
 export async function mount(element, { base, app, feature, sites = {}, ui5, theme, keep = null }) {
 	const baseUrl = new URL(base, location.href);
@@ -83,5 +81,5 @@ export async function mount(element, { base, app, feature, sites = {}, ui5, them
 		if (viewer.frame.contentDocument?.readyState === "complete" && viewer.frame.contentWindow?.location.href !== "about:blank") done();
 		else viewer.frame.addEventListener("load", done, { once: true });
 	});
-	return { run: features.run, runAll: features.runAll, stop: features.stop, features, viewer };
+	return { run: features.run, runAll: features.runAll, stop: features.stop };
 }

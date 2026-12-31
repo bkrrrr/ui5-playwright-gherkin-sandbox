@@ -5,12 +5,12 @@
 // the runs use, so the recording replays. Typing stays native; a changed field becomes a write
 // step before the next click, key or check. Right-click (on a phone: press and hold) offers checks.
 
-import { countCheck, describe as describeElement, toSteps, watchFrameData } from "ui5-playwright-gherkin/record";
+import { countCheck, describe as describeElement, toSteps } from "ui5-playwright-gherkin/record";
 import { newPage, world } from "./engine.js";
 
 const TARGET = "data-ui5g-target";
 const EDITABLE = "input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([readonly]), textarea, [contenteditable=true]";
-const HOVERABLE = "button, a[href], input, textarea, [role=button], [role=link], [role=tab], [role=checkbox], [role=radio], " +
+const HOVERABLE = "button, a[href], input, textarea, .sapMSlt, [role=button], [role=link], [role=tab], [role=checkbox], [role=radio], " +
 	"[role=switch], [role=combobox], [role=option], [role=menuitem], [role=row], [role=listitem], [role=gridcell], [role=heading]";
 
 /**
@@ -26,13 +26,10 @@ const HOVERABLE = "button, a[href], input, textarea, [role=button], [role=link],
  * @param {(steps: string[], x: number, y: number) => Promise<string | null>} options.offerChecks  the check the user picked
  * @param {(busy: boolean) => void} [options.onBusy]
  * @param {{ cannotName: string, cannotNameHover: string }} options.text
- * @param {boolean} [options.data]  also record the OData data the app reads (for a mock server): stop() returns it
  */
-export async function startRecording({ viewer, appUrl, sites, before, scenarioName, site, onText, toast, offerChecks, onBusy = () => {}, text,
-	data = false }) {
+export async function startRecording({ viewer, appUrl, sites, before, scenarioName, site, onText, toast, offerChecks, onBusy = () => {}, text }) {
 	const { frame } = viewer;
 	const page = newPage({ frame, appUrl });
-	const watching = data ? watchFrameData(frame) : null; // before the app loads: its manifest and $metadata
 	await page.goto(appUrl); // a fresh start, like a scenario's first step
 	const rec = { page, ui5: world(page, { sites }).ui5, doc: frame.contentDocument, interactions: [], queue: Promise.resolve(),
 		values: new Map(), typed: new Set(), appTouched: 0, busy: false, checksOpen: false };
@@ -69,9 +66,11 @@ export async function startRecording({ viewer, appUrl, sites, before, scenarioNa
 		el.setAttribute(TARGET, "");
 		return rec.page.locator(`[${TARGET}]`);
 	};
+	/** The element itself, to be read as it is: a locator would wait for one whose dialog has closed, and the next click with it. */
+	const asItIs = (el) => ({ evaluate: async (read, arg) => read(el, arg) });
 	const name = async (el, options) => {
 		try {
-			return await describeElement(rec.ui5, locatorFor(el), options);
+			return await describeElement(rec.ui5, asItIs(el), options);
 		} catch {
 			return null;
 		}
@@ -133,7 +132,7 @@ export async function startRecording({ viewer, appUrl, sites, before, scenarioNa
 		await flushTyping();
 		const seen = await name(el);
 		// in or at a table (a row, its title "Products (2)"): how many rows it says it has
-		const count = await countCheck(rec.ui5, locatorFor(el)).catch(() => null);
+		const count = await countCheck(rec.ui5, asItIs(el)).catch(() => null);
 		if (!seen && !count) {
 			toast(text.cannotName);
 			return;
@@ -320,10 +319,7 @@ export async function startRecording({ viewer, appUrl, sites, before, scenarioNa
 	render();
 
 	return {
-		/**
-		 * Stops recording: what is still being named or typed is added first.
-		 * @returns {Promise<{ data: { services: object[] } | null }>}  the data the app read (option `data`)
-		 */
+		/** Stops recording: what is still being named or typed is added first. */
 		async stop() {
 			await rec.queue;
 			await flushTyping().catch(() => {}); // a field still being typed into
@@ -331,7 +327,6 @@ export async function startRecording({ viewer, appUrl, sites, before, scenarioNa
 			off();
 			frame.removeEventListener("load", onLoad);
 			viewer.hideBox();
-			return { data: await watching?.finish() ?? null };
 		}
 	};
 }
