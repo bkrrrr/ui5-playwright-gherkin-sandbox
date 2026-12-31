@@ -30,9 +30,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       # Chromium, desktop and phone. WebKit on Linux is far slower than Safari and times out here:
-      # the safari project runs locally (npm test on a Mac).
+      # the safari project runs locally (npx playwright test --project=safari, on a Mac).
       # Fails, too, when the tests run less than 98 % of the lines.
-      - run: npm run coverage
+      - run: npm test
       - run: npm run build # again: the counted build is not the one to publish
       - uses: actions/upload-pages-artifact@v5
         with:
