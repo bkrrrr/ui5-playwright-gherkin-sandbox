@@ -26,9 +26,7 @@
     "build": "node scripts/build-demo.js",
     "build:app": "node bin/ui5-playwright-gherkin-sandbox.js build-app .app-dist",
     "serve": "node scripts/serve.js dist 4174 ui5-playwright-gherkin-sandbox",
-    "test": "playwright test",
-    "test:all": "npm run build:app && npm run build && playwright test --project=desktop --project=phone",
-    "coverage": "ui5-playwright-gherkin coverage npm run test:all",
+    "test": "ui5-playwright-gherkin coverage sh -c \"npm run build:app && npm run build && playwright test --project=desktop --project=phone\"",
     "prepublishOnly": "node scripts/check-publish.js && npm run build:app && npm run build && npm test"
   },
   "coverage": {

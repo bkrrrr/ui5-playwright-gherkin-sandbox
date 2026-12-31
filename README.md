@@ -69,8 +69,8 @@ npm install
 npm run build:app   # the demo app into .app-dist/ (slow, once)
 npm run build       # the live demo into dist/
 npm run serve       # http://localhost:4174/ui5-playwright-gherkin-sandbox/
-npm test            # dist/ in Chromium, WebKit and on a phone (Playwright); CI runs Chromium only
-npm run coverage    # builds, tests, and fails below 98 % of the lines: test-results/coverage/index.html
+npm test            # builds, then Playwright in Chromium and on a phone; fails below 98 % of the lines, too
+npx playwright test --project=safari   # WebKit, on a Mac
 ```
 
 The demo page (`demo/`) is the same sandbox with a page around it. `.github/workflows/pages.yml`
